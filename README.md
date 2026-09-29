@@ -8,7 +8,11 @@ DreamEngine transforme un jeu 2D simple en un monde entièrement simulé par un 
 
 ## Statut
 
-🚧 Projet pas encore démarré. Le cahier des charges complet est dans [`docs/CAHIER_DES_CHARGES.pdf`](docs/CAHIER_DES_CHARGES.pdf).
+🚧 Projet pas encore démarré.
+
+- [`docs/CAHIER_DES_CHARGES.pdf`](docs/CAHIER_DES_CHARGES.pdf) : le cahier des charges (source de vérité)
+- [`docs/PLAN.md`](docs/PLAN.md) : le plan de réalisation détaillé, étape par étape (à valider)
+- [`docs/GUIDE_DREAMENGINE.pdf`](docs/GUIDE_DREAMENGINE.pdf) : guide pour comprendre le projet et ses concepts
 
 ## Commandes prévues
 
