@@ -8,11 +8,11 @@
 
 ## État du projet
 
-- **Semaine 0 terminée (02/10/2026)** : résultats et décisions D-001 à D-006 dans `docs/DECISIONS.md`. MSI A13VF confirmé (RTX 4060 Laptop 8 Go), WSL2 Ubuntu 24.04 opérationnel, dépôt cloné dans `~/dreamengine` sous WSL. Verdict : la semaine 2 tient (100k pas ≈ 3,7 h au batch 64 avec `torch.compile`, inférence à 81 images/s).
-- Seul le kit de la semaine 0 existe comme code : `scripts/semaine0/` (hors paquet `dreamengine`).
-- Les 7 questions de `PLAN.md` sont tranchées (D-007 à D-013, licence MIT ajoutée).
-- Prochaine étape : validation par Mohamed du plan détaillé `docs/SEMAINE1.md`, y compris ses questions A, B et C.
-- Mohamed avance pas à pas : lui donner une seule étape à la fois, commandes à copier-coller, et dire exactement quoi renvoyer.
+- **Semaine 0 terminée (02/10/2026)** : décisions D-001 à D-006 dans `docs/DECISIONS.md`. MSI A13VF (RTX 4060 Laptop 8 Go), WSL2 Ubuntu 24.04, dépôt dans `~/dreamengine` sous WSL. Semaine 2 tenable (100k pas ≈ 3,7 h au batch 64 avec `torch.compile`, inférence à 81 images/s).
+- **Semaine 1 (plan `docs/SEMAINE1.md` validé)** : étapes 1.1 à 1.10 codées, testées (96 tests, CI verte) et poussées le 02/10/2026. Décisions D-007 à D-024.
+- Reste pour clore la semaine 1 : Mohamed lance sur le MSI la collecte complète (`uv run dream record --game snake` puis `--game breakout`, 1 M de transitions chacun), et enregistre un GIF de chaque jeu avec `dream human --gif`. Ensuite : plan détaillé de la semaine 2 à valider.
+- Retours de Mohamed déjà intégrés : mode humain plus lent avec pause au départ (D-020), museau et pomme arrondis (D-021). Habillage décoratif prévu à l'affichage seulement, en semaine 4.
+- Mohamed avance pas à pas : lui donner une seule étape à la fois, commandes à copier-coller, et dire exactement quoi renvoyer. Il ne connaît pas forcément le vocabulaire technique : l'expliquer simplement.
 - **N'écris pas de code avant que Mohamed ait validé le plan de la semaine.**
 
 ## Matériel

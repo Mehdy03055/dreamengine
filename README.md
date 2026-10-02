@@ -8,11 +8,23 @@ DreamEngine transforme un jeu 2D simple en un monde entièrement simulé par un 
 
 ## Statut
 
-🚧 Projet pas encore démarré.
+Semaine 1 en cours : les deux jeux (Snake, Breakout), `dream human` et `dream record` fonctionnent. Le world model arrive en semaine 2.
 
 - [`docs/CAHIER_DES_CHARGES.pdf`](docs/CAHIER_DES_CHARGES.pdf) : le cahier des charges (source de vérité)
-- [`docs/PLAN.md`](docs/PLAN.md) : le plan de réalisation détaillé, étape par étape (à valider)
+- [`docs/PLAN.md`](docs/PLAN.md) : le plan de réalisation ; [`docs/SEMAINE1.md`](docs/SEMAINE1.md) : le plan détaillé de la semaine en cours
+- [`docs/DECISIONS.md`](docs/DECISIONS.md) : chaque choix de conception, expliqué
 - [`docs/GUIDE_DREAMENGINE.pdf`](docs/GUIDE_DREAMENGINE.pdf) : guide pour comprendre le projet et ses concepts
+
+## Démarrage rapide
+
+Prérequis : Python 3.11+ et [uv](https://docs.astral.sh/uv/). Sous Windows, travailler dans WSL2 (voir [`docs/SEMAINE0.md`](docs/SEMAINE0.md)).
+
+```bash
+uv sync                                               # installe tout
+uv run dream human --game snake                       # jouer au clavier (flèches, R, Échap)
+uv run dream record --game snake --transitions 50000  # collecter des épisodes dans runs/snake/data/
+uv run pytest                                         # lancer les tests
+```
 
 ## Commandes prévues
 
