@@ -126,3 +126,7 @@ Retour de Mohamed après les premières parties : le jeu va trop vite, et le ser
 ### D-021 : Snake, museau arrondi et pomme arrondie
 
 Demande de Mohamed : un rendu plus soigné. Les coins avant de la tête et les quatre coins de la pomme sont laissés au fond : la tête prend la forme d'un museau qui pointe dans la direction du mouvement, et la pomme s'arrondit. La direction se lit ainsi sur une seule image, ce qui aide le world model, sans ajouter de couleur ni de texture. Écarté : des yeux sombres de 1 pixel, illisibles sur une case de 4x4. Plus généralement, tout ce qui est purement décoratif (effet d'écran rétro, cadre, bandeau soigné) sera appliqué à l'affichage seulement, en semaine 4, pour ne pas compliquer les images que le world model doit apprendre.
+
+### D-022 : split train/val fixé par un hachage de l'identifiant d'épisode
+
+Chaque épisode reçoit un identifiant `<session>-<processus>-<numéro>`, et son split est fixé par un hachage SHA-256 de cet identifiant (5 % en validation). Le split ne dépend ni de l'ordre ni du nombre d'épisodes : ajouter des épisodes plus tard (collecte itérative, §6.6) ne fait jamais passer un épisode existant de train à val. Écarté : un tirage aléatoire au moment de l'écriture de l'index, qu'il faudrait mémoriser et qui changerait si l'on reconstruit l'index.
