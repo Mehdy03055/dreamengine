@@ -64,6 +64,10 @@ class Denoiser(nn.Module):
         d = _bcast(c_skip) * noisy + _bcast(c_out) * out.float()
         return to_unit(to_uint8(d)) if quantize else d
 
+    def forward(self, context: torch.Tensor, actions: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
+        """La perte d'entraînement : c'est elle que `torch.compile` compile."""
+        return self.loss(context, actions, target)
+
     def loss(self, context: torch.Tensor, actions: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
         """context (B, 4, 3, H, W) et target (B, 3, H, W) dans [-1, 1] ; actions (B, 4)."""
         b, dev, cfg = target.shape[0], target.device, self.cfg

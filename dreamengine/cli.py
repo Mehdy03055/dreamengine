@@ -111,9 +111,37 @@ def record(
 
 
 @app.command()
-def train(game: str = GameOption) -> None:
-    """Entraîner le world model de diffusion et le modèle récompense/fin de partie."""
-    _pas_encore(2)
+def train(
+    game: str = GameOption,
+    config: Path | None = ConfigOption,
+    runs_dir: Path = RunsOption,
+    steps: int | None = typer.Option(None, min=1, help="Pas d'entraînement visés (défaut : valeur de la config)."),
+    hours: float | None = typer.Option(None, min=0, help="Arrêter proprement après cette durée (en heures)."),
+    restart: bool = typer.Option(False, help="Repartir de zéro au lieu de reprendre le dernier checkpoint."),
+    device: str | None = typer.Option(None, help="cuda, mps ou cpu (défaut : le meilleur disponible)."),
+) -> None:
+    """Entraîner le world model de diffusion sur les données de `dream record`.
+
+    Reprend automatiquement au dernier checkpoint : relancer la même commande continue l'entraînement.
+    Suivi en direct : tensorboard --logdir runs/<jeu>/world_model/tensorboard
+    """
+    from dreamengine.data.dataset import build_cache
+    from dreamengine.data.storage import EpisodeIndex
+    from dreamengine.device import pick_device
+    from dreamengine.world_model.train import train_world_model
+
+    cfg, env = _charger(game, config)
+    data_dir = runs_dir / game / "data"
+    index = EpisodeIndex.load(data_dir, game)
+    if not index.episodes:
+        raise typer.BadParameter(f"aucune donnée dans {data_dir} : lancer d'abord dream record --game {game}")
+    typer.echo("Préparation du cache des données (une seule fois, quelques minutes)...")
+    cache = build_cache(index)
+    dev = pick_device(device)
+    r = train_world_model(
+        cfg, env.action_space.n, cache, runs_dir / game / "world_model", dev, steps=steps, hours=hours, restart=restart
+    )
+    typer.echo(f"World model : pas {r['step']:,} ({r['stopped']}). Checkpoint : {runs_dir / game / 'world_model'}")
 
 
 @app.command()

@@ -15,6 +15,6 @@ def test_help_liste_les_sept_commandes():
 
 
 def test_commande_future_refuse_proprement():
-    result = runner.invoke(app, ["train", "--game", "snake"])
+    result = runner.invoke(app, ["agent", "--game", "snake"])
     assert result.exit_code == 2
-    assert "semaine 2" in result.output
+    assert "semaine 3" in result.output

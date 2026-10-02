@@ -73,12 +73,35 @@ class DiffusionSection(StrictModel):
     rho: float = Field(7.0, gt=0)
 
 
+class WorldModelSection(StrictModel):
+    """Taille du U-Net et entraînement du world model (D-004, D-028, D-029)."""
+
+    channels: list[int] = Field(default_factory=lambda: [64, 64, 64, 64])
+    depths: list[int] = Field(default_factory=lambda: [2, 2, 2, 2])
+    cond: int = Field(256, gt=0)
+    batch_size: int = Field(64, gt=0)
+    lr: float = Field(1e-4, gt=0)
+    weight_decay: float = Field(1e-2, ge=0)
+    warmup_steps: int = Field(100, ge=0)
+    max_grad_norm: float = Field(1.0, gt=0)
+    ema_decay: float = Field(0.999, ge=0, lt=1)
+    steps: int = Field(100_000, gt=0, description="Pas d'entraînement visés (reprise possible).")
+    ckpt_every: int = Field(1000, gt=0)
+    eval_every: int = Field(2500, gt=0)
+    val_batches: int = Field(20, gt=0)
+    rollout_steps: int = Field(32, gt=0, description="Longueur des rollouts enregistrés pendant l'entraînement.")
+    num_workers: int = Field(3, ge=0)
+    compile: bool = Field(True, description="torch.compile sur CUDA (D-003).")
+    seed: int = 0
+
+
 class Config(StrictModel):
     game: GameSection
     collect: CollectSection = Field(default_factory=CollectSection)
     data: DataSection = Field(default_factory=DataSection)
     human: HumanSection = Field(default_factory=HumanSection)
     diffusion: DiffusionSection = Field(default_factory=DiffusionSection)
+    world_model: WorldModelSection = Field(default_factory=WorldModelSection)
 
 
 def load_config(path: Path) -> Config:

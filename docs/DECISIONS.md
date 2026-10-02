@@ -190,3 +190,7 @@ Lecture du dépôt `eloialonso/diamond` le 02/10/2026 : licence MIT constatée. 
 - **Modèle récompense/fin :** encodeur convolutif (32 canaux) sur l'image courante et l'image suivante, conditionné par l'action, puis LSTM de 512 et deux têtes (3 classes de récompense, 2 classes de fin) ; séquences de H + 4 = 19 pas, mémoire du LSTM partant de zéro.
 
 Différences voulues : **bruit sur les images de contexte** pendant l'entraînement, imposé par le cahier des charges (§6.3) et absent de la configuration Atari de DIAMOND, qui ne s'entraîne pas non plus sur ses propres prédictions (un seul pas autorégressif) ; batch de 64 au lieu de 32 (D-004) ; EMA des poids (D-028) ; jeu de données fixe plutôt que collecté au fil de l'entraînement.
+
+### D-030 : entraînement reproductible et reprenable
+
+Le lot et le bruit de chaque pas sont tirés de (graine, numéro du pas). Un entraînement interrompu (Ctrl-C, coupure, durée `--hours` écoulée) sauvegarde un checkpoint complet (poids, EMA, optimiseur, calendrier du lr), et relancer la même commande reprend exactement là où il s'était arrêté : un test vérifie que 3 + 3 pas donnent les mêmes poids que 6 pas d'une traite. C'est indispensable sur un portable, où une mise en veille ou une mise à jour Windows peut couper une nuit d'entraînement. La perte de validation est mesurée avec l'EMA sur des lots et un bruit fixes, pour être comparable d'un point de contrôle à l'autre.
