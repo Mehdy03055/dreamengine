@@ -156,3 +156,37 @@ Critère d'acceptation de la semaine 1 atteint. Deux points à surveiller en sem
 
 - **Peu d'épisodes heuristiques.** 40 % des transitions viennent de 584 épisodes heuristiques pour Snake et de 415 pour Breakout, car ces épisodes sont longs (souvent tronqués à 1 000 pas). La diversité des situations avancées repose donc sur quelques centaines de parties ; si le world model dérive sur les longues parties, la première parade sera d'en collecter davantage (`dream record` ajoute des épisodes sans casser l'index).
 - **Pas de classe −1 pour Breakout**, conformément au cahier des charges (+1 par brique, pas de pénalité à la perte de la balle). Le modèle récompense/fin n'aura que deux classes de récompense effectives pour ce jeu.
+
+---
+
+## Semaine 2 : world model, modèle récompense/fin, dérive, `dream play`
+
+Plan détaillé validé par Mohamed le 02/10/2026 (`docs/SEMAINE2.md`), avec les réponses suivantes à ses questions A à D.
+
+### D-025 : cohérence sur 200 pas jugée sans référence au vrai jeu
+
+Dans Snake, la nouvelle pomme apparaît à un endroit aléatoire : dès la première pomme mangée, rêve et vrai jeu divergent légitimement, même avec un world model parfait, et en jeu interactif il n'y a pas de vrai jeu en face. La comparaison au vrai jeu (MSE, SSIM, §6.4) est donc mesurée jusqu'à la première récompense non nulle, là où le jeu est entièrement déterminé par les actions. La cohérence sur 200 pas est jugée par des mesures sans référence : écart des pixels à la palette du jeu et validité de la structure lue sur l'image. Seuil retenu : au moins 90 % d'images structurellement valides au pas 200 sur 50 rollouts, et un écart à la palette au pas 200 au plus double de celui du pas 1, plus l'inspection visuelle des vidéos.
+
+### D-026 : « 15 images/s » est une capacité, la cadence de jeu est réglable
+
+Le critère des 15 images/s porte sur la capacité de génération mesurée en conditions de jeu (batch 1, modèle récompense/fin compris). La cadence de jeu dans le navigateur est réglée par jeu : 7 pas/s pour Snake, comme en mode humain (D-020), et 15 pas/s pour Breakout, car Snake à 15 pas/s est injouable.
+
+### D-027 : niveau de bruit de contexte en rêve choisi sur la courbe de dérive
+
+Le world model est entraîné avec un bruit de contexte de niveau aléatoire, donné en conditionnement. En rêve, trois niveaux (aucun, faible, moyen) sont comparés sur la courbe de dérive et le meilleur est retenu ; ce choix ne demande pas de réentraînement.
+
+### D-028 : moyenne glissante des poids (EMA) pour échantillonner
+
+Une copie des poids moyennée au fil de l'entraînement (EMA) sert à générer les images : pratique standard en diffusion, elle stabilise la qualité des échantillons pour un coût négligeable. Hors cahier des charges, validée par Mohamed.
+
+### D-029 : ce que l'on reprend de DIAMOND, et ce qui diffère
+
+Lecture du dépôt `eloialonso/diamond` le 02/10/2026 : licence MIT constatée. Rien n'est copié ; les valeurs suivantes servent de point de départ, parce qu'elles ont fait leurs preuves sur Atari avec un U-Net de même taille.
+
+- **Dénoiseur EDM :** σ_d = 0,5 ; bruit d'entraînement log-normal (moyenne −0,4, écart-type 1,2, borné à [0,002 ; 20]) ; « offset noise » de 0,3 (un décalage de couleur aléatoire par canal, qui aide à reproduire les grands aplats) ; sortie arrondie aux 256 niveaux d'un pixel ; dernière convolution initialisée à zéro.
+- **Échantillonneur :** Euler, 3 pas, calendrier de Karras avec σ_max = 5, σ_min = 0,002, ρ = 7.
+- **U-Net :** 4 niveaux de 64 canaux, 2 blocs par niveau, conditionnement de 256 dimensions, sans attention ; GroupNorm à groupes de 32 canaux ; bruit encodé par des « Fourier features ».
+- **Optimisation :** AdamW, lr 1e-4, weight decay 1e-2, 100 pas de montée progressive du lr, écrêtage des gradients à 1.
+- **Modèle récompense/fin :** encodeur convolutif (32 canaux) sur l'image courante et l'image suivante, conditionné par l'action, puis LSTM de 512 et deux têtes (3 classes de récompense, 2 classes de fin) ; séquences de H + 4 = 19 pas, mémoire du LSTM partant de zéro.
+
+Différences voulues : **bruit sur les images de contexte** pendant l'entraînement, imposé par le cahier des charges (§6.3) et absent de la configuration Atari de DIAMOND, qui ne s'entraîne pas non plus sur ses propres prédictions (un seul pas autorégressif) ; batch de 64 au lieu de 32 (D-004) ; EMA des poids (D-028) ; jeu de données fixe plutôt que collecté au fil de l'entraînement.
