@@ -1,0 +1,18 @@
+# Snake : grille 16x16 rendue en 64x64 (4 pixels par case).
+game:
+  name: snake
+  params:
+    max_steps: 1000
+
+collect:
+  transitions: 1000000
+  mix: {random: 0.4, heuristic: 0.4, noisy: 0.2}  # compté en transitions (D-012)
+  epsilon: 0.3
+  seed: 0
+
+data:
+  val_fraction: 0.05
+
+human:
+  fps: 10
+  scale: 8

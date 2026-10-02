@@ -1,0 +1,18 @@
+# Breakout simplifié : raquette, balle, 4 rangées de briques, une seule vie.
+game:
+  name: breakout
+  params:
+    max_steps: 1000  # D-014
+
+collect:
+  transitions: 1000000
+  mix: {random: 0.4, heuristic: 0.4, noisy: 0.2}  # compté en transitions (D-012)
+  epsilon: 0.3
+  seed: 0
+
+data:
+  val_fraction: 0.05
+
+human:
+  fps: 15
+  scale: 8
