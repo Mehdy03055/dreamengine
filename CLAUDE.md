@@ -9,8 +9,8 @@
 ## État du projet
 
 - **Semaine 0 terminée (02/10/2026)** : décisions D-001 à D-006 dans `docs/DECISIONS.md`. MSI A13VF (RTX 4060 Laptop 8 Go), WSL2 Ubuntu 24.04, dépôt dans `~/dreamengine` sous WSL. Semaine 2 tenable (100k pas ≈ 3,7 h au batch 64 avec `torch.compile`, inférence à 81 images/s).
-- **Semaine 1 (plan `docs/SEMAINE1.md` validé)** : étapes 1.1 à 1.10 codées, testées (96 tests, CI verte) et poussées le 02/10/2026. Décisions D-007 à D-024.
-- Reste pour clore la semaine 1 : Mohamed lance sur le MSI la collecte complète (`uv run dream record --game snake` puis `--game breakout`, 1 M de transitions chacun), et enregistre un GIF de chaque jeu avec `dream human --gif`. Ensuite : plan détaillé de la semaine 2 à valider.
+- **Semaine 1 terminée (02/10/2026)** : étapes 1.1 à 1.10 (96 tests, CI verte), décisions D-007 à D-024, bilan chiffré en fin de `docs/DECISIONS.md`. Collecte complète faite sur le MSI : 1 M de transitions par jeu dans `~/dreamengine/runs/<jeu>/data/` (18 s pour Snake, 11 s pour Breakout). GIF des deux jeux dans `docs/gifs/` et le README.
+- Prochaine étape : proposer le plan détaillé de la semaine 2 (`docs/SEMAINE2.md` : world model EDM, modèle récompense/fin, dérive, `dream play`) et attendre sa validation.
 - Retours de Mohamed déjà intégrés : mode humain plus lent avec pause au départ (D-020), museau et pomme arrondis (D-021). Habillage décoratif prévu à l'affichage seulement, en semaine 4.
 - Mohamed avance pas à pas : lui donner une seule étape à la fois, commandes à copier-coller, et dire exactement quoi renvoyer. Il ne connaît pas forcément le vocabulaire technique : l'expliquer simplement.
 - **N'écris pas de code avant que Mohamed ait validé le plan de la semaine.**
@@ -36,7 +36,7 @@
 - **29/09/2026** : lecture du cahier des charges ; création du dépôt GitHub privé `Mehdy03055/dreamengine` (licence MIT décidée le 02/10/2026) ; rédaction de `docs/PLAN.md` et de `docs/GUIDE_DREAMENGINE.pdf`.
 - **Vérification du Mac** : Apple M2, 8 Go de RAM, environ 11 Go de disque libre. Suffisant pour coder et tester, pas pour les entraînements complets.
 - **30/09/2026** : identification du PC cible (MSI Cyborg 15 A13V). Claude Desktop installé sur ce PC après correction de l'erreur `0x80073CFF` (réglage de registre `HKLM\SOFTWARE\Policies\Microsoft\Windows\Appx\AllowAllTrustedApps = 1`). Si l'erreur revient, chercher un compte d'école ou d'entreprise (inscription MDM) qui réimpose ce réglage.
-- **Points ouverts** : questions A, B et C de `docs/SEMAINE1.md`.
+- **Points ouverts** : aucun ; la semaine 2 reste à planifier.
 - **Git** : sur le Mac, les commits sont signés avec une adresse e-mail relais Apple (`@privaterelay.appleid.com`), qui n'est pas rattachée au profil GitHub. Sur le PC (WSL), les commits utilisent l'adresse anonyme GitHub `238254076+Mehdy03055@users.noreply.github.com` (D-006).
 
 ## Langue

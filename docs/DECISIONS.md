@@ -138,3 +138,21 @@ Chaque épisode reçoit un identifiant `<session>-<processus>-<numéro>`, et son
 ### D-024 : dataset paresseux sur le cache, statistiques lues sans les images
 
 Le cache `memmap` est construit une fois à partir de l'index et reconstruit seulement si la liste des épisodes change (signature des identifiants) ; `meta.json` est écrit en dernier, donc un cache interrompu est refait. `TransitionDataset` n'ouvre le fichier d'images qu'à la première lecture, dans chaque processus du `DataLoader` : sinon, l'envoyer aux processus copierait toutes les images. Mesuré sur 100 000 transitions : 8 800 à 13 000 échantillons/s avec 3 processus, contre environ 480 consommés par l'entraînement (D-004). Les statistiques d'événements rares ne lisent que les récompenses dans les `.npz`, sans décompresser les images.
+
+### Bilan de la semaine 1 : collecte complète sur le MSI (02/10/2026)
+
+| | Snake | Breakout |
+|---|---|---|
+| Transitions / épisodes | 1 001 822 / 18 022 | 1 003 047 / 18 051 |
+| Durée, débit | 18 s, 56 700 transitions/s | 11 s, 87 600 transitions/s |
+| `.npz` sur disque | 105 Mo | 64 Mo |
+| Mélange aléatoire / heuristique / bruité | 39,7 / 40,4 / 19,9 % | 39,6 / 40,5 / 19,9 % |
+| Score moyen aléatoire / heuristique / bruité | −0,91 / 51,3 / 3,5 | 0,24 / 28,6 / 2,0 |
+| Validation | 852 épisodes, 37 547 transitions | 858 épisodes, 39 371 transitions |
+| Récompenses +1 / −1 | 4,5 % / 1,8 % | 2,0 % / 0 % |
+| Score accumulé (médiane / 90 % / max) | 2 / 46 / 79 | 1 / 23 / 32 |
+
+Critère d'acceptation de la semaine 1 atteint. Deux points à surveiller en semaine 2 :
+
+- **Peu d'épisodes heuristiques.** 40 % des transitions viennent de 584 épisodes heuristiques pour Snake et de 415 pour Breakout, car ces épisodes sont longs (souvent tronqués à 1 000 pas). La diversité des situations avancées repose donc sur quelques centaines de parties ; si le world model dérive sur les longues parties, la première parade sera d'en collecter davantage (`dream record` ajoute des épisodes sans casser l'index).
+- **Pas de classe −1 pour Breakout**, conformément au cahier des charges (+1 par brique, pas de pénalité à la perte de la balle). Le modèle récompense/fin n'aura que deux classes de récompense effectives pour ce jeu.

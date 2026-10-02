@@ -8,12 +8,18 @@ DreamEngine transforme un jeu 2D simple en un monde entièrement simulé par un 
 
 ## Statut
 
-Semaine 1 en cours : les deux jeux (Snake, Breakout), `dream human` et `dream record` fonctionnent. Le world model arrive en semaine 2.
+Semaine 1 terminée : les deux jeux (Snake, Breakout), `dream human` et `dream record` fonctionnent, et 1 million de transitions par jeu ont été collectées. Le world model arrive en semaine 2.
 
 - [`docs/CAHIER_DES_CHARGES.pdf`](docs/CAHIER_DES_CHARGES.pdf) : le cahier des charges (source de vérité)
 - [`docs/PLAN.md`](docs/PLAN.md) : le plan de réalisation ; [`docs/SEMAINE1.md`](docs/SEMAINE1.md) : le plan détaillé de la semaine en cours
 - [`docs/DECISIONS.md`](docs/DECISIONS.md) : chaque choix de conception, expliqué
 - [`docs/GUIDE_DREAMENGINE.pdf`](docs/GUIDE_DREAMENGINE.pdf) : guide pour comprendre le projet et ses concepts
+
+<p align="center">
+  <img src="docs/gifs/snake.gif" width="256" alt="Snake joué par la politique heuristique">
+  <img src="docs/gifs/breakout.gif" width="256" alt="Breakout joué par la politique heuristique">
+</p>
+<p align="center"><em>Les deux vrais jeux, joués par la politique heuristique de collecte. Le GIF du rêve arrive en semaine 2.</em></p>
 
 ## Démarrage rapide
 
