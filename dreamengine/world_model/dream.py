@@ -1,0 +1,93 @@
+"""Le rêve : un environnement simulé entièrement par le world model.
+
+`DreamEnv` a la même logique que le vrai jeu : `reset` part de 4 vraies images (et des 3 actions
+qui les séparent), puis chaque `step(action)` génère l'image suivante et prédit la récompense et la
+fin de partie. Il fonctionne par lots (B rêves en parallèle sur le GPU) ; il sert à la mesure de la
+dérive, à `dream play` et à l'agent de la semaine 3.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+import torch
+
+from dreamengine.device import autocast
+from dreamengine.world_model.diffusion import Denoiser, sample, to_uint8, to_unit
+from dreamengine.world_model.reward_end import LSTMState, RewardEndModel
+
+
+class DreamEnv:
+    def __init__(
+        self,
+        denoiser: Denoiser,
+        reward_end: RewardEndModel | None,
+        device: torch.device,
+        ctx_noise: float = 0.0,
+        sampling_steps: int | None = None,
+    ) -> None:
+        self.denoiser, self.reward_end, self.device = denoiser.eval(), reward_end, device
+        self.ctx_noise, self.sampling_steps = ctx_noise, sampling_steps
+        if reward_end is not None:
+            reward_end.eval()
+        self.ctx: torch.Tensor | None = None  # (B, 4, 3, H, W) dans [-1, 1]
+        self.prev_actions: torch.Tensor | None = None  # (B, 3) : actions entre les images du contexte
+        self.state: LSTMState | None = None
+
+    @classmethod
+    def from_run(cls, run_dir: Path, device: torch.device, **kw) -> DreamEnv:
+        """Charge le world model (poids EMA) et, s'il existe, le modèle récompense/fin de `runs/<jeu>/`."""
+        from dreamengine.world_model.reward_end import load_reward_end
+        from dreamengine.world_model.train import CHECKPOINT, load_denoiser
+
+        denoiser = load_denoiser(Path(run_dir) / "world_model" / CHECKPOINT, device)
+        chemin_re = Path(run_dir) / "reward_end" / CHECKPOINT
+        reward_end = load_reward_end(chemin_re, device) if chemin_re.exists() else None
+        return cls(denoiser, reward_end, device, **kw)
+
+    @torch.no_grad()
+    def reset(self, frames, actions) -> torch.Tensor:
+        """frames (B, 4, H, W, 3) uint8, actions (B, 3) ; renvoie la dernière image du contexte (B, H, W, 3)."""
+        frames = torch.as_tensor(np.asarray(frames), device=self.device)
+        self.ctx = to_unit(frames.permute(0, 1, 4, 2, 3))
+        self.prev_actions = torch.as_tensor(np.asarray(actions), device=self.device, dtype=torch.long)
+        self.state = None
+        if self.reward_end is not None:  # mise en route de la mémoire sur les 3 transitions du contexte
+            with autocast(self.device):
+                *_, self.state = self.reward_end(self.ctx[:, :-1], self.prev_actions, self.ctx[:, 1:])
+        return frames[:, -1]
+
+    @torch.no_grad()
+    def step(self, actions) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        """actions (B,) ; renvoie l'image suivante (B, H, W, 3) uint8, la récompense (B,) et la fin (B,) prédites."""
+        if self.ctx is None:
+            raise RuntimeError("appeler reset() avant step()")
+        a = torch.as_tensor(np.asarray(actions), device=self.device, dtype=torch.long).reshape(-1)
+        actions4 = torch.cat([self.prev_actions, a[:, None]], dim=1)
+        with autocast(self.device):
+            image = to_uint8(sample(self.denoiser, self.ctx, actions4, self.ctx_noise, self.sampling_steps))
+            suivante = to_unit(image)  # le contexte est exactement l'image montrée, arrondie au pixel
+            if self.reward_end is not None:
+                logits_r, logits_f, self.state = self.reward_end(
+                    self.ctx[:, -1:], a[:, None], suivante[:, None], self.state
+                )
+                recompense, fin = logits_r[:, 0].argmax(-1) - 1, logits_f[:, 0].argmax(-1).bool()
+            else:
+                recompense = torch.zeros(len(a), dtype=torch.long, device=self.device)
+                fin = torch.zeros(len(a), dtype=torch.bool, device=self.device)
+        self.ctx = torch.cat([self.ctx[:, 1:], suivante[:, None]], dim=1)
+        self.prev_actions = actions4[:, 1:]
+        return image.permute(0, 2, 3, 1), recompense, fin
+
+
+@torch.no_grad()
+def replay(env: DreamEnv, frames: np.ndarray, actions: np.ndarray, horizon: int) -> np.ndarray:
+    """Rejoue dans le rêve les actions de vrais épisodes, à partir de leurs 4 premières images.
+
+    frames (B, ≥4, H, W, 3) et actions (B, ≥3 + horizon) ; renvoie les images rêvées (B, horizon, H, W, 3),
+    à comparer aux vraies images frames[:, 4 : 4 + horizon].
+    """
+    env.reset(frames[:, :4], actions[:, :3])
+    sortie = [env.step(actions[:, 3 + t])[0].cpu().numpy() for t in range(horizon)]
+    return np.stack(sortie, axis=1)

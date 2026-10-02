@@ -24,7 +24,7 @@ from torch.utils.tensorboard import SummaryWriter
 from dreamengine.config import Config
 from dreamengine.data.dataset import TransitionDataset
 from dreamengine.device import autocast
-from dreamengine.world_model.diffusion import Denoiser, sample, to_uint8, to_unit
+from dreamengine.world_model.diffusion import Denoiser, to_unit
 from dreamengine.world_model.unet import DenoiserNet
 
 CHECKPOINT = "checkpoint.pt"
@@ -97,19 +97,6 @@ def validation_loss(denoiser: Denoiser, val: TransitionDataset, cfg: Config, dev
         with autocast(device):
             total += denoiser.loss(*_batch_to(batch, device)).item()
     return total / wm.val_batches
-
-
-@torch.no_grad()
-def replay_rollout(denoiser: Denoiser, frames: np.ndarray, actions: np.ndarray, horizon: int, device) -> np.ndarray:
-    """Rêve qui rejoue les actions d'un vrai épisode depuis ses 4 premières images ; (horizon, 64, 64, 3)."""
-    ctx = to_unit(torch.from_numpy(frames[:4]).permute(0, 3, 1, 2)[None].to(device))
-    sortie = []
-    for t in range(horizon):
-        acts = torch.from_numpy(actions[t : t + 4].astype(np.int64))[None].to(device)
-        nxt = sample(denoiser, ctx, acts)
-        sortie.append(to_uint8(nxt)[0].permute(1, 2, 0).cpu().numpy())
-        ctx = torch.cat([ctx[:, 1:], nxt[:, None]], dim=1)
-    return np.stack(sortie)
 
 
 def _episode_apercu(val: TransitionDataset, horizon: int) -> tuple[np.ndarray, np.ndarray] | None:
@@ -236,10 +223,12 @@ def train_world_model(
 
 def _enregistrer_apercu(ema, apercu, horizon, out_dir: Path, writer, step: int, device) -> None:
     from dreamengine.human import save_gif
+    from dreamengine.world_model.dream import DreamEnv, replay
 
     frames, actions = apercu
     h = min(horizon, len(actions) - 3)
-    reve = replay_rollout(ema, frames, actions, h, device)
+    reve = replay(DreamEnv(ema, None, device), frames[None], actions[None], h)[0]
+    ema.train()  # DreamEnv met le dénoiseur en mode évaluation
     vrai = frames[4 : 4 + h]
     cote_a_cote = np.concatenate([vrai, np.full((h, 64, 2, 3), 128, np.uint8), reve], axis=2)
     save_gif(list(cote_a_cote), out_dir / "rollouts" / f"pas_{step:07d}.gif", fps=8)
