@@ -8,6 +8,7 @@ dérive, à `dream play` et à l'agent de la semaine 3.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import numpy as np
@@ -44,6 +45,9 @@ class DreamEnv:
         denoiser = load_denoiser(Path(run_dir) / "world_model" / CHECKPOINT, device)
         chemin_re = Path(run_dir) / "reward_end" / CHECKPOINT
         reward_end = load_reward_end(chemin_re, device) if chemin_re.exists() else None
+        reglage = Path(run_dir) / "world_model" / "dream.json"  # bruit de contexte choisi sur la dérive (D-027)
+        if "ctx_noise" not in kw and reglage.exists():
+            kw["ctx_noise"] = json.loads(reglage.read_text())["ctx_noise"]
         return cls(denoiser, reward_end, device, **kw)
 
     @torch.no_grad()

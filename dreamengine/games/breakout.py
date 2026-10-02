@@ -23,6 +23,7 @@ LOST_Y = 62  # au-delà, la balle est perdue
 COULEURS_RANGEES = np.array([(230, 50, 50), (240, 150, 30), (60, 200, 70), (60, 120, 240)], dtype=np.uint8)
 RAQUETTE = (0, 210, 255)
 BALLE = (255, 255, 255)
+TOLERANCE_COULEUR = 40.0  # distance RGB tolérée pour reconnaître un élément du jeu
 
 
 @register("breakout")
@@ -104,6 +105,33 @@ class Breakout(DreamGame):
         img[PADDLE_Y : PADDLE_Y + PADDLE_H, self.px : self.px + PADDLE_W] = RAQUETTE
         img[self.by : self.by + BALL, self.bx : self.bx + BALL] = BALLE
         return img
+
+    @staticmethod
+    def frame_is_valid(img: np.ndarray) -> bool:
+        """Une balle 2x2, une raquette 10x2 sur sa ligne, des briques entières ou absentes, un fond noir ailleurs."""
+        img = img.astype(int)
+        blanc = (img >= 200).all(-1)
+        ys, xs = np.nonzero(blanc)
+        if len(ys) != BALL * BALL or np.ptp(ys) != BALL - 1 or np.ptp(xs) != BALL - 1:
+            return False
+        cyan = np.linalg.norm(img - np.array(RAQUETTE), axis=-1) < TOLERANCE_COULEUR
+        ys, xs = np.nonzero(cyan)
+        if len(ys) != PADDLE_W * PADDLE_H or set(ys) != {PADDLE_Y, PADDLE_Y + 1} or np.ptp(xs) != PADDLE_W - 1:
+            return False
+        explique = blanc | cyan
+        for r in range(ROWS):
+            for c in range(COLS):
+                y, x = BRICKS_TOP + r * BRICK_H, c * BRICK_W
+                zone = (slice(y, y + BRICK_H - 1), slice(x, x + BRICK_W - 1))
+                pixels = img[zone][~blanc[zone]]
+                if len(pixels) == 0:
+                    continue
+                pleine = np.linalg.norm(pixels - COULEURS_RANGEES[r].astype(int), axis=-1).max() < TOLERANCE_COULEUR
+                vide = np.linalg.norm(pixels, axis=-1).max() < TOLERANCE_COULEUR
+                if not (pleine or vide):
+                    return False
+                explique[zone] = True
+        return bool((np.linalg.norm(img[~explique], axis=-1) < TOLERANCE_COULEUR).all())
 
     def heuristic_action(self) -> int:
         """Suivre la balle horizontalement."""

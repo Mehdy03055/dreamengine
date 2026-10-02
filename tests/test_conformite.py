@@ -114,3 +114,36 @@ def test_action_hors_limites_rejetee(game):
 def test_jeu_inconnu():
     with pytest.raises(KeyError, match="jeux disponibles"):
         get_game_class("tetris")
+
+
+@pytest.mark.parametrize("game", JEUX)
+def test_les_vraies_images_ont_une_structure_valide(game):
+    env = make(game)
+    if env.frame_is_valid(env.reset(seed=0)[0]) is None:
+        pytest.skip("ce jeu ne fournit pas de lecture de structure")
+    rng = np.random.default_rng(0)
+    for episode in range(10):
+        obs, _ = env.reset(seed=episode)
+        assert env.frame_is_valid(obs)
+        done = False
+        while not done:
+            policy = env.heuristic_action() if episode % 2 else int(rng.integers(env.action_space.n))
+            obs, _, terminated, truncated, _ = env.step(policy)
+            assert env.frame_is_valid(obs), (episode, env.steps)
+            done = terminated or truncated
+
+
+@pytest.mark.parametrize("game", JEUX)
+def test_images_degradees_invalides(game):
+    env = make(game)
+    obs, _ = env.reset(seed=0)
+    if env.frame_is_valid(obs) is None:
+        pytest.skip("ce jeu ne fournit pas de lecture de structure")
+    for _ in range(30):
+        obs, *_ = env.step(env.heuristic_action())
+    decalages = [(dy, dx) for dy in range(-2, 3) for dx in range(-2, 3)]
+    flou = sum(np.roll(obs.astype(float), d, (0, 1)) for d in decalages) / len(decalages)
+    bruit = np.clip(obs + np.random.default_rng(0).normal(0, 60, obs.shape), 0, 255)
+    assert not env.frame_is_valid(flou.astype(np.uint8))
+    assert not env.frame_is_valid(bruit.astype(np.uint8))
+    assert not env.frame_is_valid(np.zeros_like(obs))

@@ -21,6 +21,7 @@ TETE = (250, 220, 40)
 POMME = (230, 40, 40)
 CORPS_CLAIR = np.array([60, 230, 80])  # juste derrière la tête
 CORPS_SOMBRE = np.array([20, 110, 40])  # au bout de la queue
+TOLERANCE_COULEUR = 40.0  # distance RGB au-delà de laquelle une case n'a pas de couleur franche
 
 # Museau arrondi : coins avant de la tête laissés au fond, ici pour un serpent qui va vers la droite ;
 # le masque est tourné pour les autres directions.
@@ -114,6 +115,36 @@ class Snake(DreamGame):
             r, c = self.apple
             img[r * CELL : (r + 1) * CELL, c * CELL : (c + 1) * CELL][_POMME] = POMME
         return img
+
+    @staticmethod
+    def frame_is_valid(img: np.ndarray) -> bool:
+        """Chaque case a une couleur franche ; une tête, une pomme, un corps d'un seul tenant relié à la tête."""
+        centres = img.reshape(GRID, CELL, GRID, CELL, 3)[:, 1:3, :, 1:3].astype(float).mean(axis=(1, 3))
+        segment = CORPS_CLAIR - CORPS_SOMBRE
+        t = np.clip(((centres - CORPS_SOMBRE) @ segment) / (segment @ segment), 0, 1)
+        distances = np.stack(
+            [
+                np.linalg.norm(centres - np.array(FOND), axis=-1),
+                np.linalg.norm(centres - np.array(TETE), axis=-1),
+                np.linalg.norm(centres - np.array(POMME), axis=-1),
+                np.linalg.norm(centres - (CORPS_SOMBRE + t[..., None] * segment), axis=-1),
+            ]
+        )
+        if (distances.min(axis=0) > TOLERANCE_COULEUR).any():
+            return False
+        classe = distances.argmin(axis=0)
+        tetes, pommes, corps = classe == 1, classe == 2, classe == 3
+        if tetes.sum() != 1 or pommes.sum() != 1 or corps.sum() < 2:
+            return False
+        serpent = tetes | corps
+        depart = tuple(int(v) for v in np.argwhere(tetes)[0])
+        vus, pile = {depart}, [depart]
+        while pile:
+            for voisin, _ in _voisins(pile.pop()):
+                if _dans_grille(voisin) and serpent[voisin] and voisin not in vus:
+                    vus.add(voisin)
+                    pile.append(voisin)
+        return len(vus) == int(serpent.sum())
 
     def heuristic_action(self) -> int:
         """Plus court chemin (BFS) vers la pomme en évitant le corps ; sinon, le coup qui laisse le plus d'espace."""

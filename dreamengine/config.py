@@ -117,6 +117,18 @@ class RewardEndSection(StrictModel):
     seed: int = 0
 
 
+class DriftSection(StrictModel):
+    """Mesure de la dérive et de la cohérence du rêve (§6.4, D-025, D-027)."""
+
+    ctx_noise_levels: list[float] = Field(default_factory=lambda: [0.0, 0.05, 0.15])
+    rollouts: int = Field(50, gt=0)
+    horizon: int = Field(200, gt=0)
+    one_step: int = Field(512, gt=0, description="Transitions de validation pour l'erreur à 1 pas.")
+    min_validity: float = Field(0.9, ge=0, le=1, description="Part minimale d'images valides au dernier pas.")
+    max_palette_ratio: float = Field(2.0, gt=0, description="Écart à la palette au dernier pas / au pas 1.")
+    palette_floor: float = Field(0.01, ge=0, description="Écart à la palette toléré quel que soit le pas 1.")
+
+
 class Config(StrictModel):
     game: GameSection
     collect: CollectSection = Field(default_factory=CollectSection)
@@ -125,6 +137,7 @@ class Config(StrictModel):
     diffusion: DiffusionSection = Field(default_factory=DiffusionSection)
     world_model: WorldModelSection = Field(default_factory=WorldModelSection)
     reward_end: RewardEndSection = Field(default_factory=RewardEndSection)
+    drift: DriftSection = Field(default_factory=DriftSection)
 
 
 def load_config(path: Path) -> Config:

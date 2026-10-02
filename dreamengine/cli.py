@@ -119,10 +119,10 @@ def train(
     hours: float | None = typer.Option(None, min=0, help="Arrêter proprement après cette durée (en heures)."),
     restart: bool = typer.Option(False, help="Repartir de zéro au lieu de reprendre le dernier checkpoint."),
     device: str | None = typer.Option(None, help="cuda, mps ou cpu (défaut : le meilleur disponible)."),
-    only: str | None = typer.Option(None, help="N'entraîner qu'une partie : world_model ou reward_end."),
+    only: str | None = typer.Option(None, help="Une seule étape : world_model, reward_end ou drift."),
     reward_steps: int | None = typer.Option(None, min=1, help="Pas du modèle récompense/fin (défaut : config)."),
 ) -> None:
-    """Entraîner le world model de diffusion, puis le modèle récompense/fin, sur les données de `dream record`.
+    """Entraîner le world model et le modèle récompense/fin, puis mesurer la dérive du rêve.
 
     Reprend automatiquement au dernier checkpoint : relancer la même commande continue l'entraînement.
     --steps et --hours s'appliquent au world model. Suivi en direct :
@@ -134,8 +134,8 @@ def train(
     from dreamengine.world_model.reward_end import train_reward_end
     from dreamengine.world_model.train import train_world_model
 
-    if only not in (None, "world_model", "reward_end"):
-        raise typer.BadParameter("valeurs possibles : world_model, reward_end", param_hint="--only")
+    if only not in (None, "world_model", "reward_end", "drift"):
+        raise typer.BadParameter("valeurs possibles : world_model, reward_end, drift", param_hint="--only")
 
     cfg, env = _charger(game, config)
     data_dir = runs_dir / game / "data"
@@ -156,6 +156,14 @@ def train(
         out = runs_dir / game / "reward_end"
         r = train_reward_end(cfg, n_actions, cache, out, dev, steps=reward_steps, restart=restart)
         typer.echo(f"Modèle récompense/fin : pas {r['step']:,} ({r['stopped']}). Checkpoint : {out}")
+        if r["stopped"] == "interruption":
+            return
+    if only in (None, "drift"):
+        from dreamengine.eval.drift import evaluate_drift
+
+        r = evaluate_drift(cfg, type(env), cache, runs_dir / game, dev, log=typer.echo)
+        etat = "cohérent" if r["verdict"]["coherent"] else "pas encore cohérent"
+        typer.echo(f"Dérive : {etat} sur {r['horizon']} pas. Rapport : {runs_dir / game / 'world_model' / 'drift.md'}")
 
 
 @app.command()

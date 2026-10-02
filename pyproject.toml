@@ -9,6 +9,7 @@ authors = [{ name = "Mohamed Diawara" }]
 requires-python = ">=3.11"
 dependencies = [
     "gymnasium>=1.0",
+    "matplotlib>=3.8",
     "numpy>=1.26",
     "pillow>=10.0",
     "pydantic>=2.6",

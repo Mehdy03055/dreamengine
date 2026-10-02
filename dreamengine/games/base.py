@@ -94,3 +94,11 @@ class DreamGame(gym.Env):
     @abstractmethod
     def heuristic_action(self) -> int:
         """Action de la politique scriptée, qui peut lire l'état interne du jeu."""
+
+    @staticmethod
+    def frame_is_valid(img: np.ndarray) -> bool | None:
+        """Dit si une image (64, 64, 3) a la structure d'une vraie image du jeu, sans connaître son état.
+
+        Sert à mesurer la cohérence du rêve sans référence (D-025). None : le jeu ne fournit pas ce test.
+        """
+        return None
