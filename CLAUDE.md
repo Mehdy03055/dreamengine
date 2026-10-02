@@ -8,8 +8,9 @@
 
 ## État du projet
 
-- Aucun code écrit pour l'instant. Le dépôt ne contient que la documentation.
-- Prochaine étape : **semaine 0** de `docs/PLAN.md` (état des lieux de la machine), puis réponses de Mohamed aux « Questions à trancher avant de coder » en fin de `PLAN.md`, puis validation du plan de la semaine 1.
+- Aucun code produit pour l'instant. Seul le kit de la semaine 0 existe : `docs/SEMAINE0.md` (procédure) et `scripts/semaine0/` (vérification WSL, test Pygame, banc d'essai d'un U-Net de ~4 M de paramètres).
+- Prochaine étape : Mohamed exécute `docs/SEMAINE0.md` sur le MSI et transmet `runs/semaine0/rapport_wsl.txt` ; Claude en tire les décisions de la semaine 0 dans `docs/DECISIONS.md`. Puis réponses de Mohamed aux « Questions à trancher avant de coder » en fin de `PLAN.md`, puis validation du plan de la semaine 1.
+- Le PyTorch de PyPI est compilé pour CUDA 13 : il faut un pilote NVIDIA 580 ou plus sur le MSI.
 - **N'écris pas de code avant que Mohamed ait validé le plan de la semaine.**
 
 ## Matériel
