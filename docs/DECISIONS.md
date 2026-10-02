@@ -114,3 +114,7 @@ Un jeu est une sous-classe de `DreamGame` (elle-même un `gymnasium.Env`) qui d�
 ### D-018 : une suite de conformité commune à tous les jeux
 
 `tests/test_conformite.py` est paramétrée sur tous les jeux enregistrés : forme et type de l'observation, actions, déterminisme à seed fixée, diversité des départs selon la seed, récompenses dans {−1, 0, +1}, cohérence de `terminated` et `truncated`, refus d'un paramètre inconnu. Un nouveau jeu y est soumis automatiquement, sans écrire de test supplémentaire.
+
+### D-019 : Snake, corps dessiné en dégradé de la tête vers la queue
+
+Le corps passe du vert clair (près de la tête, elle-même jaune) au vert sombre (au bout de la queue). Sur une image en aplat, deux segments parallèles du corps se confondent et l'ordre du corps est illisible ; or c'est lui qui dit quelle case la queue libère au pas suivant. Avec le dégradé, le world model lit cet ordre sur une seule image. Écarté : des cases séparées par un liseré noir, qui cachent les liaisons entre segments.

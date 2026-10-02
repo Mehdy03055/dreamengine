@@ -1,0 +1,146 @@
+"""Snake : grille 16x16 rendue en 64x64 (4 pixels par case).
+
+Actions : rien, haut, bas, gauche, droite. « Rien » continue tout droit et un demi-tour
+est ignoré (D-009). Récompense +1 par pomme, -1 à la mort (mur ou corps).
+"""
+
+from __future__ import annotations
+
+from collections import deque
+
+import numpy as np
+
+from dreamengine.games.base import SIZE, DreamGame
+from dreamengine.games.registry import register
+
+GRID = 16
+CELL = SIZE // GRID
+
+FOND = (0, 0, 0)
+TETE = (250, 220, 40)
+POMME = (230, 40, 40)
+CORPS_CLAIR = np.array([60, 230, 80])  # juste derrière la tête
+CORPS_SOMBRE = np.array([20, 110, 40])  # au bout de la queue
+
+Cell = tuple[int, int]
+DIRECTIONS: dict[int, Cell] = {1: (-1, 0), 2: (1, 0), 3: (0, -1), 4: (0, 1)}
+ACTION_DE: dict[Cell, int] = {d: a for a, d in DIRECTIONS.items()}
+
+
+def _dans_grille(cell: Cell) -> bool:
+    return 0 <= cell[0] < GRID and 0 <= cell[1] < GRID
+
+
+def _voisins(cell: Cell):
+    for d in DIRECTIONS.values():
+        yield (cell[0] + d[0], cell[1] + d[1]), d
+
+
+@register("snake")
+class Snake(DreamGame):
+    action_names = ("rien", "haut", "bas", "gauche", "droite")
+    keymap = {"up": 1, "down": 2, "left": 3, "right": 4}
+
+    body: deque[Cell]
+    direction: Cell
+    apple: Cell | None
+
+    def _reset_state(self) -> None:
+        self.direction = DIRECTIONS[int(self.np_random.integers(1, 5))]
+        centre = GRID // 2
+        dr, dc = self.direction
+        self.body = deque((centre - i * dr, centre - i * dc) for i in range(3))  # tête en premier
+        self._occupied = set(self.body)
+        self._placer_pomme()
+
+    def _placer_pomme(self) -> bool:
+        libres = [(r, c) for r in range(GRID) for c in range(GRID) if (r, c) not in self._occupied]
+        if not libres:
+            self.apple = None
+            return False
+        self.apple = libres[int(self.np_random.integers(len(libres)))]
+        return True
+
+    def _step_state(self, action: int) -> tuple[int, bool]:
+        if action != 0:
+            dr, dc = DIRECTIONS[action]
+            if (dr, dc) != (-self.direction[0], -self.direction[1]):  # demi-tour ignoré
+                self.direction = (dr, dc)
+        tete = self.body[0]
+        nouvelle = (tete[0] + self.direction[0], tete[1] + self.direction[1])
+        if not _dans_grille(nouvelle):
+            return -1, True
+
+        mange = nouvelle == self.apple
+        if not mange:  # la queue avance d'abord : on peut entrer dans la case qu'elle libère
+            queue = self.body.pop()
+            self._occupied.discard(queue)
+        if nouvelle in self._occupied:
+            if not mange:  # état figé à la mort
+                self.body.append(queue)
+                self._occupied.add(queue)
+            return -1, True
+
+        self.body.appendleft(nouvelle)
+        self._occupied.add(nouvelle)
+        if mange:
+            grille_pleine = not self._placer_pomme()
+            return 1, grille_pleine
+        return 0, False
+
+    def _render(self) -> np.ndarray:
+        grille = np.zeros((GRID, GRID, 3), dtype=np.uint8)
+        corps = np.array(self.body)
+        # Dégradé de la tête vers la queue : l'ordre du corps se lit sur une seule image (D-019).
+        t = np.linspace(0.0, 1.0, len(corps))[:, None]
+        grille[corps[:, 0], corps[:, 1]] = ((1 - t) * CORPS_CLAIR + t * CORPS_SOMBRE).astype(np.uint8)
+        grille[self.body[0]] = TETE
+        if self.apple is not None:
+            grille[self.apple] = POMME
+        return np.repeat(np.repeat(grille, CELL, axis=0), CELL, axis=1)
+
+    def heuristic_action(self) -> int:
+        """Plus court chemin (BFS) vers la pomme en évitant le corps ; sinon, le coup qui laisse le plus d'espace."""
+        tete = self.body[0]
+        obstacles = self._occupied - {self.body[-1]}  # la queue libère sa case au prochain pas
+        premier_pas = self._bfs_vers_pomme(tete, obstacles)
+        if premier_pas is not None:
+            return ACTION_DE[premier_pas]
+
+        meilleur, meilleure_place = 0, -1
+        for cell, d in _voisins(tete):
+            if _dans_grille(cell) and cell not in obstacles:
+                place = self._espace_accessible(cell, obstacles)
+                if place > meilleure_place:
+                    meilleur, meilleure_place = ACTION_DE[d], place
+        return meilleur
+
+    def _bfs_vers_pomme(self, depart: Cell, obstacles: set[Cell]) -> Cell | None:
+        if self.apple is None:
+            return None
+        premier: dict[Cell, Cell] = {}
+        file = deque()
+        for cell, d in _voisins(depart):
+            if _dans_grille(cell) and cell not in obstacles:
+                premier[cell] = d
+                file.append(cell)
+        while file:
+            cell = file.popleft()
+            if cell == self.apple:
+                return premier[cell]
+            for voisin, _ in _voisins(cell):
+                if _dans_grille(voisin) and voisin not in obstacles and voisin not in premier:
+                    premier[voisin] = premier[cell]
+                    file.append(voisin)
+        return None
+
+    @staticmethod
+    def _espace_accessible(depart: Cell, obstacles: set[Cell]) -> int:
+        vus = {depart}
+        pile = [depart]
+        while pile:
+            for voisin, _ in _voisins(pile.pop()):
+                if _dans_grille(voisin) and voisin not in obstacles and voisin not in vus:
+                    vus.add(voisin)
+                    pile.append(voisin)
+        return len(vus)
