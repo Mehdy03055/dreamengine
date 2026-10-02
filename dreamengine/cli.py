@@ -23,10 +23,36 @@ def _pas_encore(semaine: int) -> None:
     raise typer.Exit(code=2)
 
 
+def _charger(game: str, config: Path | None):
+    from dreamengine.config import config_path, load_config
+    from dreamengine.games.registry import make
+
+    try:
+        cfg = load_config(config_path(game, config))
+        return cfg, make(cfg.game.name, cfg.game.params)
+    except (FileNotFoundError, KeyError) as e:
+        raise typer.BadParameter(str(e).strip("\"'"), param_hint="--game") from None
+
+
 @app.command()
-def human(game: str = GameOption, config: Path | None = ConfigOption) -> None:
-    """Jouer au vrai jeu au clavier, pour vérifier qu'il est correct et jouable."""
-    _pas_encore(1)
+def human(
+    game: str = GameOption,
+    config: Path | None = ConfigOption,
+    seed: int | None = typer.Option(None, help="Graine de la première partie (aléatoire par défaut)."),
+    gif: Path | None = typer.Option(None, help="Enregistrer la session dans ce fichier GIF."),
+) -> None:
+    """Jouer au vrai jeu au clavier, pour vérifier qu'il est correct et jouable.
+
+    Flèches pour jouer, R pour recommencer, Échap pour quitter.
+    """
+    from dreamengine.human import run_human
+
+    cfg, env = _charger(game, config)
+    scores = run_human(env, fps=cfg.human.fps, scale=cfg.human.scale, seed=seed, gif=gif)
+    if scores:
+        typer.echo(f"Parties terminées : {len(scores)} ; scores : {', '.join(map(str, scores))}")
+    if gif is not None:
+        typer.echo(f"GIF enregistré : {gif}")
 
 
 @app.command()
