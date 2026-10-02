@@ -54,7 +54,7 @@ Puis dans PowerShell : `wsl --shutdown`, et rouvrir Ubuntu.
 Dans le terminal Ubuntu :
 
 ```bash
-sudo apt update && sudo apt install -y git curl
+sudo apt update && sudo apt install -y git curl build-essential python3-dev
 curl -LsSf https://astral.sh/uv/install.sh | sh
 source ~/.local/bin/env
 (type -p wget >/dev/null || sudo apt install -y wget) && sudo mkdir -p -m 755 /etc/apt/keyrings \
@@ -96,5 +96,5 @@ Pendant le banc d'essai, surveiller la température dans un second terminal : `n
 | `nvidia-smi` introuvable dans WSL | Pilote Windows trop ancien ou WSL1 | Mettre à jour le pilote NVIDIA ; `wsl -l -v` doit afficher la version 2 |
 | `device : cpu` dans le banc d'essai alors que `nvidia-smi` fonctionne | Pilote antérieur à 580 (PyTorch CUDA 13) | Mettre à jour le pilote |
 | La fenêtre Pygame ne s'ouvre pas | WSLg absent ou cassé | `wsl --update` dans PowerShell. Sinon, repli prévu par le plan : `dream human` en Python Windows natif |
-| `torch.compile` échoue | Compilateur C absent | `sudo apt install -y build-essential`. Sans gravité : `torch.compile` reste optionnel |
+| `torch.compile` échoue (`Python.h: No such file or directory`) | En-têtes de Python ou compilateur C absents | `sudo apt install -y build-essential python3-dev`, puis relancer |
 | Mémoire GPU insuffisante dès le batch 32 | Autre programme sur le GPU | Fermer jeux et navigateurs, relancer |
