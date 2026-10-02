@@ -54,3 +54,37 @@ Le débit en images/s plafonne à environ 480 dès le batch 64 avec `torch.compi
 ### D-006 : commits signés avec l'adresse anonyme GitHub
 
 Sur le MSI, `git config user.email` vaut `238254076+Mehdy03055@users.noreply.github.com`. Cette adresse est toujours rattachée au profil GitHub, contrairement à l'adresse relais Apple utilisée sur le Mac, et n'expose pas d'adresse personnelle dans l'historique si le dépôt devient public.
+
+---
+
+## Questions tranchées avant la semaine 1 (02/10/2026)
+
+Propositions de `PLAN.md` (« Questions à trancher avant de coder ») validées par Mohamed.
+
+### D-007 : un fichier `.npz` par épisode, même pour des dizaines de milliers d'épisodes
+
+On garde le format imposé par le cahier des charges : un `.npz` compressé par épisode et un index JSON. Le système de fichiers ext4 de WSL gère sans difficulté plus de 50 000 fichiers ; la lenteur viendrait seulement de leur lecture pendant l'entraînement, ce que règle D-008. Écarté : regrouper les épisodes par lots, qui complique l'ajout d'épisodes (collecte itérative) sans gain réel.
+
+### D-008 : entraînement sur un cache `memmap` dérivé des `.npz`
+
+Les `.npz` restent la source de vérité ; une conversion unique produit un cache `memmap` non compressé (environ 12 Go par jeu pour 1 M d'images) que l'entraînement lit directement depuis le disque. On évite ainsi de tout charger en RAM (10 Go pour WSL) ou de décompresser à chaque échantillon. Écarté : chargement complet en RAM (impossible) et décompression à la volée (goulot sur le CPU).
+
+### D-009 : Snake, « rien » continue tout droit et le demi-tour est ignoré
+
+L'action « rien » conserve la direction courante, et un demi-tour direct est traité comme « rien ». Sinon, un demi-tour tuerait le serpent sans que l'image permette de le prévoir, ce qui injecterait du bruit dans le modèle récompense/fin. Écarté : la mort sur demi-tour (règle de certains Snake, mais imprévisible depuis l'image).
+
+### D-010 : Breakout, au plus une brique cassée par pas
+
+La physique résout au plus une collision avec une brique par pas, et la vitesse de la balle ne dépasse pas la hauteur d'une brique. La récompense reste ainsi une classe dans {−1, 0, +1}, comme l'impose le cahier des charges pour le modèle récompense/fin. Écarté : récompense égale au nombre de briques cassées, incompatible avec cette classification.
+
+### D-011 : le modèle récompense/fin apprend `terminated`, jamais `truncated`
+
+La fin apprise est la mort ou la victoire, visibles à l'image ; la limite de 1 000 pas (`truncated`) ne l'est pas, et l'apprendre reviendrait à apprendre du bruit. Pendant l'imagination, la longueur des trajectoires est fixée par l'horizon H, pas par une troncature prédite.
+
+### D-012 : mélange des politiques de collecte compté en transitions
+
+Les proportions 40 % aléatoire, 40 % heuristique et 20 % heuristique bruitée (ε = 0,3) portent sur le nombre de transitions, pas sur le nombre d'épisodes. Les épisodes aléatoires de Snake durent une dizaine de pas : comptés en épisodes, ils rempliraient le dataset de serpents courts en début de partie, et le world model dériverait sur les parties longues que mesure le critère des 200 pas.
+
+### D-013 : licence MIT
+
+Le dépôt est publié sous licence MIT, la plus simple et la plus répandue pour un projet de portfolio. Le code de DIAMOND (dépôt `eloialonso/diamond`) sert d'inspiration ; sa licence sera vérifiée avant toute reprise d'un extrait, et rien n'est copié en bloc (cahier des charges, §9).

@@ -166,15 +166,19 @@ Les sorties vont dans `runs/<jeu>/` (données, checkpoints, logs, rapport), un d
 
 ---
 
-## Questions à trancher avant de coder
+## Questions tranchées avant de coder
 
-1. **Un fichier `.npz` par épisode et beaucoup d'épisodes courts.** Avec la politique aléatoire, les parties de Snake durent souvent une dizaine de pas : 1 M de transitions peut représenter plus de 50 000 fichiers. Est-ce acceptable, ou faut-il regrouper les épisodes par lots de fichiers ? L'index JSON et le split par épisode resteraient inchangés.
-2. **Volume et RAM.** 1 M d'images 64×64×3 en uint8 représentent environ 12 Go non compressés par jeu. Proposition : les `.npz` restent la source de vérité, et l'entraînement lit un cache `memmap` dérivé (une conversion unique) plutôt que de tout charger en RAM ou de décompresser à chaque échantillon.
-3. **Snake, action « rien » et demi-tour.** Proposition : « rien » conserve la direction courante, et un demi-tour direct est ignoré (traité comme « rien »).
-4. **Breakout, plusieurs briques cassées en un pas.** La récompense est une classe dans {−1, 0, +1}. Proposition : la physique garantit au plus une brique cassée par pas.
-5. **Fin de partie.** Le modèle récompense/fin apprend `terminated` (mort, victoire), pas `truncated` (limite de 1 000 pas). Proposition confirmée ?
-6. **Licence du dépôt** (MIT ?) et vérification de la licence de DIAMOND avant toute inspiration directe.
-7. ~~**Variante exacte du MSI** et **version de Windows**~~ **Réglé en semaine 0** : RTX 4060 Laptop 8 Go, Windows 11, WSLg fonctionnel (voir `DECISIONS.md`).
+Les 7 questions ouvertes ont été tranchées le 02/10/2026 ; les réponses sont dans [`DECISIONS.md`](DECISIONS.md) :
+
+1. Un `.npz` par épisode : conservé (D-007).
+2. Volume et RAM : cache `memmap` dérivé des `.npz` (D-008).
+3. Snake : « rien » continue tout droit, demi-tour ignoré (D-009).
+4. Breakout : au plus une brique par pas (D-010).
+5. Fin de partie : `terminated` seulement (D-011).
+6. Licence : MIT (D-013).
+7. Matériel : RTX 4060 Laptop 8 Go, Windows 11, WSLg fonctionnel (D-001 à D-005).
+
+Ajout : le mélange des politiques de collecte est compté en transitions (D-012).
 
 ## Risques suivis
 
