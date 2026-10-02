@@ -167,9 +167,36 @@ def train(
 
 
 @app.command()
-def play(game: str = GameOption) -> None:
-    """Jouer dans le navigateur : chaque image est générée par le world model."""
-    _pas_encore(2)
+def play(
+    game: str = GameOption,
+    config: Path | None = ConfigOption,
+    runs_dir: Path = RunsOption,
+    port: int | None = typer.Option(None, help="Port du serveur local (défaut : config, 8000)."),
+    device: str | None = typer.Option(None, help="cuda, mps ou cpu (défaut : le meilleur disponible)."),
+) -> None:
+    """Jouer dans le navigateur : chaque image est générée par le world model, sans moteur de jeu.
+
+    Il faut d'abord `dream train`. Ouvrir ensuite l'adresse affichée dans le navigateur
+    (sous WSL, le navigateur Windows y accède directement). Ctrl-C pour arrêter.
+    """
+    import uvicorn
+
+    from dreamengine.data.storage import EpisodeIndex
+    from dreamengine.device import pick_device
+    from dreamengine.play.server import DreamSession, create_app
+    from dreamengine.world_model.dream import DreamEnv
+
+    cfg, env = _charger(game, config)
+    if not (runs_dir / game / "world_model" / "checkpoint.pt").exists():
+        raise typer.BadParameter(
+            f"pas de world model dans {runs_dir / game} : lancer d'abord dream train --game {game}"
+        )
+    dream = DreamEnv.from_run(runs_dir / game, pick_device(device), compile=True)
+    session = DreamSession(dream, EpisodeIndex.load(runs_dir / game / "data", game), env.action_space.n)
+    application = create_app(session, game, list(env.action_names), dict(env.keymap), cfg.play.fps)
+    port = port or cfg.play.port
+    typer.echo(f"Rêve de {game} prêt : ouvre http://localhost:{port} dans ton navigateur (Ctrl-C pour arrêter).")
+    uvicorn.run(application, host="127.0.0.1", port=port, log_level="warning")
 
 
 @app.command()

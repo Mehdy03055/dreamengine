@@ -16,3 +16,6 @@ data:
 human:
   fps: 12  # mode humain seulement : sans effet sur les données ni sur le world model
   scale: 8
+
+play:
+  fps: 15  # cadence de jeu dans le navigateur (D-026)

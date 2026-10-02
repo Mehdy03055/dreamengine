@@ -134,6 +134,13 @@ class DriftSection(StrictModel):
     min_fps: float = Field(20.0, gt=0, description="Images/s minimales en jeu (15 exigées + marge, D-026).")
 
 
+class PlaySection(StrictModel):
+    """`dream play` : jeu dans le navigateur (§6.5)."""
+
+    fps: int = Field(15, gt=0, le=30, description="Cadence de jeu en pas/s (D-026 : 7 pour Snake).")
+    port: int = Field(8000, gt=0, lt=65536)
+
+
 class Config(StrictModel):
     game: GameSection
     collect: CollectSection = Field(default_factory=CollectSection)
@@ -143,6 +150,7 @@ class Config(StrictModel):
     world_model: WorldModelSection = Field(default_factory=WorldModelSection)
     reward_end: RewardEndSection = Field(default_factory=RewardEndSection)
     drift: DriftSection = Field(default_factory=DriftSection)
+    play: PlaySection = Field(default_factory=PlaySection)
 
 
 def load_config(path: Path) -> Config:

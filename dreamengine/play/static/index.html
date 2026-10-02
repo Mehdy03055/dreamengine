@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DreamEngine</title>
+<style>
+  :root {
+    --fond: #121211;
+    --panneau: #1c1c1b;
+    --texte: #f2f1ec;
+    --texte-2: #a9a89f;
+    --accent: #3987e5;
+    --bord: #2e2e2c;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    padding: 16px;
+    background: var(--fond);
+    color: var(--texte);
+    font: 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  h1 { margin: 0; font-size: 18px; font-weight: 600; }
+  h1 span { color: var(--texte-2); font-weight: 400; }
+  .ecran {
+    position: relative;
+    width: min(512px, 100%);
+    aspect-ratio: 1;
+    background: #000;
+    border: 1px solid var(--bord);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .ecran img {
+    width: 100%;
+    height: 100%;
+    display: block;
+    image-rendering: pixelated;
+  }
+  .message {
+    position: absolute;
+    inset: auto 0 0 0;
+    padding: 10px 14px;
+    background: rgba(0, 0, 0, 0.75);
+    text-align: center;
+  }
+  .message:empty { display: none; }
+  .bandeau {
+    width: min(512px, 100%);
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .stat {
+    flex: 1;
+    padding: 8px 10px;
+    background: var(--panneau);
+    border: 1px solid var(--bord);
+    border-radius: 6px;
+  }
+  .stat small { display: block; color: var(--texte-2); font-size: 12px; }
+  .stat b { font-size: 18px; font-variant-numeric: tabular-nums; }
+  button {
+    padding: 12px 16px;
+    background: var(--accent);
+    color: #fff;
+    border: 0;
+    border-radius: 6px;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button:focus-visible { outline: 2px solid var(--texte); outline-offset: 2px; }
+  .aide { color: var(--texte-2); font-size: 13px; text-align: center; max-width: 512px; }
+</style>
+</head>
+<body>
+  <h1>DreamEngine <span id="jeu"></span></h1>
+  <div class="ecran">
+    <img id="image" alt="Image générée par le world model">
+    <div class="message" id="message">Connexion au rêve…</div>
+  </div>
+  <div class="bandeau">
+    <div class="stat"><small>Score prédit</small><b id="score">0</b></div>
+    <div class="stat"><small>Pas</small><b id="pas">0</b></div>
+    <div class="stat"><small>Génération</small><b id="fps">–</b></div>
+    <button id="reset" title="Recommencer (touche R)">Recommencer</button>
+  </div>
+  <p class="aide">Chaque image est inventée par un réseau de neurones à partir des 4 précédentes et de ta touche :
+    aucun moteur de jeu ne tourne derrière. Flèches pour jouer, R pour recommencer.</p>
+
+<script>
+const el = (id) => document.getElementById(id);
+let config, socket, touches = {};
+let enAttente = true, fini = false, enCours = false, dernierAppui = null, dernierEnvoi = 0;
+const enfoncees = new Set();
+
+function actionCourante() {
+  if (dernierAppui !== null) { const a = dernierAppui; dernierAppui = null; return a; }
+  for (const [touche, action] of Object.entries(touches)) if (enfoncees.has(touche)) return action;
+  return 0;
+}
+
+function pasSuivant() {
+  if (enAttente || fini || enCours) return;
+  const attente = Math.max(0, 1000 / config.fps - (performance.now() - dernierEnvoi));
+  setTimeout(() => {
+    if (enAttente || fini || enCours) return;
+    enCours = true;
+    dernierEnvoi = performance.now();
+    socket.send(JSON.stringify({ type: "step", action: actionCourante() }));
+  }, attente);
+}
+
+function recommencer() {
+  fini = false; enAttente = true; dernierAppui = null;
+  el("message").textContent = "Appuie sur une flèche pour commencer";
+  socket.send(JSON.stringify({ type: "reset" }));
+}
+
+function afficherEtat(etat) {
+  el("score").textContent = etat.score;
+  el("pas").textContent = etat.pas;
+  el("fps").textContent = etat.fps_generation ? `${Math.round(etat.fps_generation)} im/s` : "–";
+  if (etat.fin) {
+    fini = true;
+    el("message").textContent = "Fin de partie prédite par le rêve. R pour recommencer";
+  }
+}
+
+async function demarrer() {
+  config = await (await fetch("/config")).json();
+  touches = config.touches;
+  el("jeu").textContent = `· ${config.jeu} rêvé`;
+  socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
+  socket.binaryType = "blob";
+  socket.onopen = recommencer;
+  socket.onclose = () => { el("message").textContent = "Connexion perdue : relance dream play puis recharge la page"; };
+  socket.onmessage = (event) => {
+    if (typeof event.data === "string") {
+      const etat = JSON.parse(event.data);
+      if (etat.erreur) { el("message").textContent = etat.erreur; return; }
+      afficherEtat(etat);
+      return;
+    }
+    const ancienne = el("image").src;
+    el("image").src = URL.createObjectURL(event.data);
+    if (ancienne) URL.revokeObjectURL(ancienne);
+    enCours = false;
+    pasSuivant();
+  };
+}
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "r" || e.key === "R") { recommencer(); return; }
+  if (!(e.key in touches)) return;
+  e.preventDefault();
+  enfoncees.add(e.key);
+  dernierAppui = touches[e.key];
+  if (enAttente) { enAttente = false; el("message").textContent = ""; pasSuivant(); }
+});
+document.addEventListener("keyup", (e) => enfoncees.delete(e.key));
+el("reset").addEventListener("click", recommencer);
+demarrer();
+</script>
+</body>
+</html>
