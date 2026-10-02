@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import typer
@@ -56,9 +57,47 @@ def human(
 
 
 @app.command()
-def record(game: str = GameOption, config: Path | None = ConfigOption, runs_dir: Path = RunsOption) -> None:
-    """Collecter des épisodes (images, actions, récompenses, fins) avec les politiques de collecte."""
-    _pas_encore(1)
+def record(
+    game: str = GameOption,
+    config: Path | None = ConfigOption,
+    runs_dir: Path = RunsOption,
+    transitions: int | None = typer.Option(None, min=1, help="Transitions à collecter (défaut : valeur de la config)."),
+    workers: int = typer.Option(
+        max(1, (os.cpu_count() or 2) - 1), min=1, help="Processus en parallèle (défaut : nombre de cœurs moins un)."
+    ),
+) -> None:
+    """Collecter des épisodes (images, actions, récompenses, fins) avec les politiques de collecte.
+
+    Mélange aléatoire / heuristique / heuristique bruitée compté en transitions. Les épisodes
+    s'ajoutent à ceux déjà présents dans runs/<jeu>/data/ : relancer la commande complète la collecte.
+    """
+    from rich.console import Console
+    from rich.table import Table
+
+    from dreamengine.data.record import record as collecter
+
+    cfg, _ = _charger(game, config)
+    r = collecter(cfg, runs_dir, transitions or cfg.collect.transitions, workers)
+    idx = r["index"]
+
+    console = Console()
+    console.print(
+        f"Session {r['session']} : {r['episodes']} épisodes, {r['transitions']:,} transitions "
+        f"en {r['duree_s']:.0f} s ({r['debit']:,.0f} transitions/s, {r['taille_octets'] / 1e6:,.0f} Mo)"
+    )
+    table = Table(title=f"Données de {game} (toutes sessions) : {runs_dir / game / 'data'}")
+    for col in ("politique", "épisodes", "transitions", "part", "score moyen"):
+        table.add_column(col, justify="right")
+    for politique, s in sorted(idx["par_politique"].items()):
+        part = s["transitions"] / idx["transitions"]
+        moyenne = s["score"] / s["episodes"]
+        table.add_row(politique, f"{s['episodes']:,}", f"{s['transitions']:,}", f"{part:.1%}", f"{moyenne:.2f}")
+    table.add_row("total", f"{idx['episodes']:,}", f"{idx['transitions']:,}", "", "", style="bold")
+    console.print(table)
+    console.print(
+        f"Validation : {idx['val_episodes']:,} épisodes, {idx['val_transitions']:,} transitions. "
+        f"Récompenses +1 : {idx['recompenses_pos']:,} ; -1 : {idx['recompenses_neg']:,}."
+    )
 
 
 @app.command()

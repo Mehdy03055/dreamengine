@@ -130,3 +130,7 @@ Demande de Mohamed : un rendu plus soigné. Les coins avant de la tête et les q
 ### D-022 : split train/val fixé par un hachage de l'identifiant d'épisode
 
 Chaque épisode reçoit un identifiant `<session>-<processus>-<numéro>`, et son split est fixé par un hachage SHA-256 de cet identifiant (5 % en validation). Le split ne dépend ni de l'ordre ni du nombre d'épisodes : ajouter des épisodes plus tard (collecte itérative, §6.6) ne fait jamais passer un épisode existant de train à val. Écarté : un tirage aléatoire au moment de l'écriture de l'index, qu'il faudrait mémoriser et qui changerait si l'on reconstruit l'index.
+
+### D-023 : collecte parallèle, chaque processus écrit ses propres épisodes
+
+`dream record` lance un processus par cœur (moins un) avec le mode `spawn` (identique sous Linux, macOS et Windows). Chaque processus reçoit sa part des transitions, son propre générateur dérivé de la graine de la config et du numéro de session, et écrit lui-même ses `.npz` ; seul l'index est écrit par le processus principal, à la fin. On évite ainsi de faire transiter les images entre processus. Une même graine et un même nombre de processus redonnent exactement les mêmes épisodes. Mesuré dans un conteneur à 4 cœurs : 7 800 transitions/s pour Snake, 13 100 pour Breakout, et environ 100 à 140 Mo de `.npz` par million de transitions.
