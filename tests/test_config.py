@@ -31,3 +31,12 @@ def test_jeu_sans_config():
 
 def test_dossier_configs_du_depot():
     assert (CONFIGS_DIR / "snake.yaml").exists()
+
+
+@pytest.mark.parametrize("game", ["snake", "breakout"])
+def test_les_parametres_de_jeu_des_configs_sont_valides(game):
+    from dreamengine.games.registry import make
+
+    cfg = load_config(config_path(game))
+    env = make(cfg.game.name, cfg.game.params)
+    assert env.params.max_steps == 1000
