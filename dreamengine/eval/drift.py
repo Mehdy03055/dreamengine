@@ -147,12 +147,82 @@ def one_step_metrics(env: DreamEnv, val: TransitionDataset, n: int, seed: int = 
     for k in range(0, len(idx), 64):
         lot = torch.utils.data.default_collate([val[int(i)] for i in idx[k : k + 64]])
         ctx = to_unit(lot["obs"].to(env.device))
-        gen = to_uint8(sample(env.denoiser, ctx, lot["actions"].to(env.device), env.ctx_noise))
+        gen = to_uint8(
+            sample(env.denoiser, ctx, lot["actions"].to(env.device), env.ctx_noise, env.sampling_steps, env.churn)
+        )
         gen = gen.permute(0, 2, 3, 1).cpu().numpy()
         vrai = lot["next_obs"].permute(0, 2, 3, 1).numpy()
         mses.append((((gen.astype(float) - vrai) / 255) ** 2).mean(axis=(1, 2, 3)))
         ssims.append(ssim(gen, vrai))
     return {"mse": float(np.concatenate(mses).mean()), "ssim": float(np.concatenate(ssims).mean())}
+
+
+# --- réglage de l'échantillonneur (D-033) --------------------------------------------------
+
+
+@torch.no_grad()
+def _validite_a_un_pas(env: DreamEnv, val: TransitionDataset, idx: np.ndarray, game: type[DreamGame]) -> float:
+    valides = []
+    for k in range(0, len(idx), 64):
+        lot = torch.utils.data.default_collate([val[int(i)] for i in idx[k : k + 64]])
+        ctx = to_unit(lot["obs"].to(env.device))
+        gen = sample(env.denoiser, ctx, lot["actions"].to(env.device), 0.0, env.sampling_steps, env.churn)
+        valides += [game.frame_is_valid(img) for img in to_uint8(gen).permute(0, 2, 3, 1).cpu().numpy()]
+    return float(np.mean(valides))
+
+
+@torch.no_grad()
+def mesurer_fps(env: DreamEnv, w: dict[str, np.ndarray], n: int = 40) -> float:
+    """Images/s en conditions de jeu : un seul rêve, modèle récompense/fin compris."""
+    import time
+
+    actions = w["actions"][:1, 3:]  # rejouées en boucle si la fenêtre est plus courte que la mesure
+    env.reset(w["frames"][:1, :4], w["actions"][:1, :3])
+    for t in range(5):  # échauffement (et compilation éventuelle)
+        env.step(actions[:, t % actions.shape[1]])
+    if env.device.type == "cuda":
+        torch.cuda.synchronize()
+    debut = time.perf_counter()
+    for t in range(n):
+        env.step(actions[:, t % actions.shape[1]])
+    if env.device.type == "cuda":
+        torch.cuda.synchronize()
+    return n / (time.perf_counter() - debut)
+
+
+def compare_samplers(env, val, w, game, cfg: Config, log=print) -> dict[str, Any]:
+    """Compare nombre de pas et hasard de l'échantillonneur sur ce qui est imprévisible : l'image qui suit un
+    événement rare (nouvelle pomme, brique cassée). Retient le plus fiable parmi ceux assez rapides."""
+    d = cfg.drift
+    rng = np.random.default_rng(0)
+    rewards = val.rewards[val.trans_start[val.sample_episode] + val.sample_t]
+    evenements = np.flatnonzero(rewards != 0)
+    idx_ev = rng.choice(evenements, size=min(d.sampler_events, len(evenements)), replace=False)
+    idx_tous = rng.choice(len(val), size=min(d.sampler_events, len(val)), replace=False)
+    lignes = []
+    for steps in d.sampler_steps:
+        for churn in d.sampler_churn:
+            env.sampling_steps, env.churn, env.ctx_noise = steps, churn, 0.0
+            torch.manual_seed(0)
+            ligne = {"steps": steps, "churn": churn}
+            if game.frame_is_valid(w["frames"][0, 0]) is not None:
+                ligne["valide_evenement"] = _validite_a_un_pas(env, val, idx_ev, game) if len(idx_ev) else None
+                ligne["valide_tous"] = _validite_a_un_pas(env, val, idx_tous, game)
+            ligne["fps"] = mesurer_fps(env, w)
+            lignes.append(ligne)
+            log(
+                f"  {steps} pas, γ {churn} : images valides après un événement "
+                f"{_pct(ligne.get('valide_evenement'))}, en général {_pct(ligne.get('valide_tous'))}, "
+                f"{ligne['fps']:.0f} images/s"
+            )
+    assez_rapides = [lg for lg in lignes if lg["fps"] >= d.min_fps]
+    candidats = assez_rapides or lignes
+
+    def score(lg):
+        return (lg.get("valide_evenement") or 0.0, lg.get("valide_tous") or 0.0, -lg["steps"], -lg["churn"])
+
+    choix = max(candidats, key=score)
+    return {"lignes": lignes, "choix": choix, "fps_suffisant": bool(assez_rapides)}
 
 
 # --- évaluation complète -------------------------------------------------------------------
@@ -198,7 +268,13 @@ def evaluate_drift(
         else float(np.mean([game.frame_is_valid(img) for f in w["frames"] for img in f[4:]])),
     }
 
-    env = DreamEnv.from_run(run_dir, device)
+    env = DreamEnv.from_run(run_dir, device, compile=True)
+    log("Réglage de l'échantillonneur (pas de nettoyage, hasard) :")
+    echantillonneur = compare_samplers(env, val, w, game, cfg, log)
+    choix = echantillonneur["choix"]
+    env.sampling_steps, env.churn = choix["steps"], choix["churn"]
+    log(f"Retenu : {choix['steps']} pas, γ {choix['churn']}" + ("" if echantillonneur["fps_suffisant"] else
+        f" (ATTENTION : aucun réglage n'atteint {cfg.drift.min_fps:.0f} images/s)"))  # fmt: skip
     resultats, reves = {}, {}
     for niveau in d.ctx_noise_levels:
         env.ctx_noise = niveau
@@ -223,6 +299,9 @@ def evaluate_drift(
     un_pas = one_step_metrics(env, val, d.one_step)
     synthese = {
         "ctx_noise": meilleur,
+        "sampling_steps": choix["steps"],
+        "churn": choix["churn"],
+        "echantillonneur": echantillonneur,
         "horizon": horizon,
         "rollouts": len(w["frames"]),
         "un_pas": un_pas,
@@ -231,7 +310,8 @@ def evaluate_drift(
         "verdict": resultats[meilleur]["verdict"],
     }
     out = run_dir / "world_model"
-    (out / "dream.json").write_text(json.dumps({"ctx_noise": meilleur}, indent=1))
+    reglages = {"ctx_noise": meilleur, "sampling_steps": choix["steps"], "churn": choix["churn"]}
+    (out / "dream.json").write_text(json.dumps(reglages, indent=1))
     (out / "drift.json").write_text(json.dumps(synthese, indent=1))
     from dreamengine.eval.drift_report import write_report
 

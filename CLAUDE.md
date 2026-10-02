@@ -11,7 +11,9 @@
 - **Semaine 0 terminée (02/10/2026)** : décisions D-001 à D-006 dans `docs/DECISIONS.md`. MSI A13VF (RTX 4060 Laptop 8 Go), WSL2 Ubuntu 24.04, dépôt dans `~/dreamengine` sous WSL. Semaine 2 tenable (100k pas ≈ 3,7 h au batch 64 avec `torch.compile`, inférence à 81 images/s).
 - **Semaine 1 terminée (02/10/2026)** : étapes 1.1 à 1.10 (96 tests, CI verte), décisions D-007 à D-024, bilan chiffré en fin de `docs/DECISIONS.md`. Collecte complète faite sur le MSI : 1 M de transitions par jeu dans `~/dreamengine/runs/<jeu>/data/` (18 s pour Snake, 11 s pour Breakout). GIF des deux jeux dans `docs/gifs/` et le README.
 - **Semaine 2 (plan `docs/SEMAINE2.md` validé, D-025 à D-032)** : étapes 2.1 à 2.7 codées et testées (130 tests) le 02/10/2026. `dream train --game <jeu>` enchaîne world model (reprise automatique, `--hours`), modèle récompense/fin, puis mesure de la dérive (rapport `runs/<jeu>/world_model/drift.md`).
-- Reste : 2.8 (Mohamed : essai de 30 min puis une nuit sur Snake, sur le MSI), 2.9 (`dream play`, à coder), 2.10 (nuit Breakout).
+- 2.8 en cours : essai de 30 min réussi sur le MSI (11 629 pas, ~6,5 pas/s ; perte de validation 0,0008, aucun surapprentissage). Nuit complète lancée le 02/10/2026 au soir. Problème constaté : la nouvelle pomme n'apparaît pas dans le rêve (D-033) ; parade codée (plus de pas, échantillonneur stochastique, choix automatique dans `dream train --only drift`).
+- Demain matin : Mohamed fait `git pull` puis `uv run dream train --game snake --only drift`, et envoie le début de `drift.md` (tableau de l'échantillonneur et verdict).
+- Reste : 2.9 (`dream play`, à coder), 2.10 (nuit Breakout).
 - Retours de Mohamed déjà intégrés : mode humain plus lent avec pause au départ (D-020), museau et pomme arrondis (D-021). Habillage décoratif prévu à l'affichage seulement, en semaine 4.
 - Mohamed avance pas à pas : lui donner une seule étape à la fois, commandes à copier-coller, et dire exactement quoi renvoyer. Il ne connaît pas forcément le vocabulaire technique : l'expliquer simplement.
 - **N'écris pas de code avant que Mohamed ait validé le plan de la semaine.**

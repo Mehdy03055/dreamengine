@@ -68,6 +68,7 @@ class DiffusionSection(StrictModel):
     train_sigma_max: float = Field(20.0, gt=0)
     ctx_noise_max: float = Field(0.5, ge=0, description="Bruit maximal ajouté au contexte à l'entraînement (D-027).")
     sampling_steps: int = Field(3, ge=1, description="Pas d'Euler par image générée.")
+    churn: float = Field(0.0, ge=0, description="Hasard ajouté à chaque pas d'échantillonnage (γ d'EDM, D-033).")
     sigma_min: float = Field(2e-3, gt=0)
     sigma_max: float = Field(5.0, gt=0)
     rho: float = Field(7.0, gt=0)
@@ -127,6 +128,10 @@ class DriftSection(StrictModel):
     min_validity: float = Field(0.9, ge=0, le=1, description="Part minimale d'images valides au dernier pas.")
     max_palette_ratio: float = Field(2.0, gt=0, description="Écart à la palette au dernier pas / au pas 1.")
     palette_floor: float = Field(0.01, ge=0, description="Écart à la palette toléré quel que soit le pas 1.")
+    sampler_steps: list[int] = Field(default_factory=lambda: [3, 5, 10], description="Pas d'Euler comparés (D-033).")
+    sampler_churn: list[float] = Field(default_factory=lambda: [0.0, 0.4], description="γ comparés (D-033).")
+    sampler_events: int = Field(256, gt=0, description="Transitions avec événement rare pour comparer les réglages.")
+    min_fps: float = Field(20.0, gt=0, description="Images/s minimales en jeu (15 exigées + marge, D-026).")
 
 
 class Config(StrictModel):

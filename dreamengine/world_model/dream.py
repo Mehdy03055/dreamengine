@@ -27,9 +27,13 @@ class DreamEnv:
         device: torch.device,
         ctx_noise: float = 0.0,
         sampling_steps: int | None = None,
+        churn: float | None = None,
+        compile: bool = False,
     ) -> None:
         self.denoiser, self.reward_end, self.device = denoiser.eval(), reward_end, device
-        self.ctx_noise, self.sampling_steps = ctx_noise, sampling_steps
+        self.ctx_noise, self.sampling_steps, self.churn = ctx_noise, sampling_steps, churn
+        if compile and device.type == "cuda":  # en jeu, batch 1 : la compilation double la vitesse (D-003)
+            self.denoiser.net = torch.compile(self.denoiser.net)
         if reward_end is not None:
             reward_end.eval()
         self.ctx: torch.Tensor | None = None  # (B, 4, 3, H, W) dans [-1, 1]
@@ -45,9 +49,10 @@ class DreamEnv:
         denoiser = load_denoiser(Path(run_dir) / "world_model" / CHECKPOINT, device)
         chemin_re = Path(run_dir) / "reward_end" / CHECKPOINT
         reward_end = load_reward_end(chemin_re, device) if chemin_re.exists() else None
-        reglage = Path(run_dir) / "world_model" / "dream.json"  # bruit de contexte choisi sur la dérive (D-027)
-        if "ctx_noise" not in kw and reglage.exists():
-            kw["ctx_noise"] = json.loads(reglage.read_text())["ctx_noise"]
+        reglage = Path(run_dir) / "world_model" / "dream.json"  # réglages choisis sur la dérive (D-027, D-033)
+        if reglage.exists():
+            for cle, valeur in json.loads(reglage.read_text()).items():
+                kw.setdefault(cle, valeur)
         return cls(denoiser, reward_end, device, **kw)
 
     @torch.no_grad()
@@ -70,7 +75,7 @@ class DreamEnv:
         a = torch.as_tensor(np.asarray(actions), device=self.device, dtype=torch.long).reshape(-1)
         actions4 = torch.cat([self.prev_actions, a[:, None]], dim=1)
         with autocast(self.device):
-            image = to_uint8(sample(self.denoiser, self.ctx, actions4, self.ctx_noise, self.sampling_steps))
+            image = to_uint8(sample(self.denoiser, self.ctx, actions4, self.ctx_noise, self.sampling_steps, self.churn))
             suivante = to_unit(image)  # le contexte est exactement l'image montrée, arrondie au pixel
             if self.reward_end is not None:
                 logits_r, logits_f, self.state = self.reward_end(

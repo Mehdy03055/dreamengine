@@ -127,13 +127,32 @@ def write_report(synthese: dict[str, Any], w: dict, reve: np.ndarray, cfg: Confi
         f"dernier pas au plus {d.max_palette_ratio:g} fois celui du pas 1 (plancher {d.palette_floor:g}).",
         "",
         f"**Verdict : {'cohérent' if v['coherent'] else 'pas encore cohérent'} sur {horizon} pas** "
-        f"(bruit de contexte retenu : {synthese['ctx_noise']}). Validité au dernier pas : "
+        f"(échantillonneur : {synthese['sampling_steps']} pas, γ {synthese['churn']} ; bruit de contexte : "
+        f"{synthese['ctx_noise']}). Validité au dernier pas : "
         f"{_fmt(v['validite_finale'], True)} ; écart à la palette : {_fmt(v['palette_finale'])} "
         f"(seuil {_fmt(v['seuil_palette'])}).",
         "",
         f"Erreur à 1 pas sur la validation : MSE {synthese['un_pas']['mse']:.5f}, "
         f"SSIM {synthese['un_pas']['ssim']:.3f}. Vraies images : écart à la palette "
         f"{_fmt(ref['palette'])}, validité {_fmt(ref['valide'], True)}.",
+        "",
+        "## Réglage de l'échantillonneur",
+        "",
+        "Pour chaque réglage : part d'images structurellement valides générées juste après un événement rare "
+        "(nouvelle pomme, brique cassée), puis sur des transitions quelconques, et images/s en jeu (un rêve, "
+        f"modèle récompense/fin compris). Retenu : le plus fiable parmi ceux qui atteignent {d.min_fps:g} images/s "
+        "(D-033).",
+        "",
+        "| Pas | γ | Valides après un événement | Valides en général | Images/s | Retenu |",
+        "|---|---|---|---|---|---|",
+        *[
+            f"| {lg['steps']} | {lg['churn']} | {_fmt(lg.get('valide_evenement'), True)} | "
+            f"{_fmt(lg.get('valide_tous'), True)} | {lg['fps']:.0f} | "
+            f"{'oui' if lg == synthese['echantillonneur']['choix'] else ''} |"
+            for lg in synthese["echantillonneur"]["lignes"]
+        ],
+        "",
+        "## Dérive sur les rollouts",
         "",
         "![Courbes de dérive](drift.png)",
         "",

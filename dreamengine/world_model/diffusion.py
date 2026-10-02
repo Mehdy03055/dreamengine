@@ -97,19 +97,28 @@ def sample(
     actions: torch.Tensor,
     ctx_noise: float = 0.0,
     steps: int | None = None,
+    churn: float | None = None,
 ) -> torch.Tensor:
     """Génère l'image suivante (B, 3, H, W) dans [-1, 1] par la méthode d'Euler.
 
     `ctx_noise` : niveau de bruit ajouté au contexte et annoncé au réseau (choisi sur la dérive, D-027).
+    `churn` : γ de l'échantillonneur stochastique d'EDM (Karras et al., algorithme 2). À chaque passe, le
+    niveau de bruit est remonté de σ à σ·(1 + γ) en rajoutant du bruit frais avant de débruiter ; ce peu de
+    hasard aide le réseau à trancher entre plusieurs issues possibles (D-033). 0 : Euler déterministe.
     """
     cfg = denoiser.cfg
     b, dev = context.shape[0], context.device
+    gamma = min(cfg.churn if churn is None else churn, 2**0.5 - 1)
     sigmas = build_sigmas(steps or cfg.sampling_steps, cfg.sigma_min, cfg.sigma_max, cfg.rho).to(dev)
     sigma_ctx = torch.full((b,), float(ctx_noise), device=dev)
     if ctx_noise > 0:
         context = context + torch.randn_like(context) * ctx_noise
     x = torch.randn(b, *context.shape[2:], device=dev) * sigmas[0]
     for s, s_next in zip(sigmas[:-1], sigmas[1:], strict=True):
+        if gamma > 0:
+            s_hat = s * (1 + gamma)
+            x = x + torch.randn_like(x) * (s_hat**2 - s**2).sqrt()
+            s = s_hat
         denoised = denoiser.denoise(x, s.expand(b), context, actions, sigma_ctx)
         x = x + (x - denoised) / s * (s_next - s)
     return x

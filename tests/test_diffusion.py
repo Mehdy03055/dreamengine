@@ -55,7 +55,8 @@ def test_echantillonneur_avec_un_denoiseur_parfait():
     ctx, actions, cible = lot()
     oracle.cible = cible
     for steps in (1, 3, 10):
-        assert torch.allclose(sample(oracle, ctx, actions, steps=steps), cible, atol=1e-5)
+        for churn in (0.0, 0.4):  # le hasard ajouté en route ne change pas le point d'arrivée
+            assert torch.allclose(sample(oracle, ctx, actions, steps=steps, churn=churn), cible, atol=1e-5)
 
 
 def test_echantillon_forme_et_bornes():

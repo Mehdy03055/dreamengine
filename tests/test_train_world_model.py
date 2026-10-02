@@ -78,7 +78,7 @@ def test_commande_train(donnees, tmp_path):
         "num_workers: 0, eval_every: 100, ckpt_every: 100}\n"
         "reward_end: {channels: [8, 8], depths: [1, 1], cond: 16, lstm: 32, batch_size: 4, num_workers: 0, "
         "seq_len: 6, val_segments: 10}\n"
-        "drift: {rollouts: 2, horizon: 4, one_step: 8}\n"
+        "drift: {rollouts: 2, horizon: 4, one_step: 8, sampler_steps: [1], sampler_churn: [0.0], sampler_events: 4}\n"
     )
     args = ["train", "--game", "snake", "--config", str(cfg_path), "--runs-dir", str(runs)]
     result = CliRunner().invoke(app, [*args, "--steps", "3", "--reward-steps", "2"])
