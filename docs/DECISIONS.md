@@ -106,3 +106,11 @@ Pour les 3 premières transitions d'un épisode, le contexte de 4 images est com
 ### D-016 : intégration continue sur GitHub
 
 Une GitHub Action lance `ruff` et `pytest` sur CPU à chaque push. Hors cahier des charges, mais peu coûteuse ; elle détecte les régressions sans dépendre d'une machine en particulier.
+
+### D-017 : chaque jeu porte ses paramètres, ses touches et son heuristique
+
+Un jeu est une sous-classe de `DreamGame` (elle-même un `gymnasium.Env`) qui déclare, dans son propre fichier, son schéma de paramètres, le nom de ses actions, ses touches pour `dream human` et sa politique heuristique. Le registre découvre automatiquement les modules de `dreamengine/games/`. Ajouter un jeu revient donc à écrire un fichier de jeu et un YAML, sans toucher à la collecte, à la CLI ni au registre (cahier des charges, §2). Écarté : un dictionnaire d'heuristiques dans `collect.py`, qu'il faudrait modifier à chaque nouveau jeu.
+
+### D-018 : une suite de conformité commune à tous les jeux
+
+`tests/test_conformite.py` est paramétrée sur tous les jeux enregistrés : forme et type de l'observation, actions, déterminisme à seed fixée, diversité des départs selon la seed, récompenses dans {−1, 0, +1}, cohérence de `terminated` et `truncated`, refus d'un paramètre inconnu. Un nouveau jeu y est soumis automatiquement, sans écrire de test supplémentaire.
