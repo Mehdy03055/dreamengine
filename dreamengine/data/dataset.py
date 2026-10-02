@@ -149,3 +149,49 @@ def event_stats(index: EpisodeIndex) -> dict[str, Any]:
         "fins": n_fin / n,
         "score_cumule": {f"p{q}": float(np.percentile(cumul, q)) for q in (50, 90, 99)} | {"max": int(cumul.max())},
     }
+
+
+class SegmentDataset(Dataset):
+    """Séquences de `seq_len` transitions consécutives d'un même épisode, pour le modèle récompense/fin.
+
+    Une séquence peut commencer à n'importe quelle transition ; au-delà de la fin de l'épisode, elle est
+    complétée et masquée (`mask` faux). `has_event[i]` dit si la séquence i contient une récompense non
+    nulle ou une fin de partie : de quoi sur-échantillonner les événements rares (§6.3).
+    """
+
+    def __init__(self, cache: Path, split: str, seq_len: int) -> None:
+        base = TransitionDataset(cache, split)
+        self.base, self.seq_len = base, seq_len
+        self.ep_len = np.load(Path(cache) / "episode_length.npy")
+        evenement = (base.rewards != 0) | base.terminated
+        cumul = np.concatenate([[0], np.cumsum(evenement)])
+        e, t = base.sample_episode, base.sample_t.astype(np.int64)
+        debut = base.trans_start[e] + t
+        fin = base.trans_start[e] + np.minimum(t + seq_len, self.ep_len[e])
+        self.has_event = cumul[fin] > cumul[debut]
+
+    def __len__(self) -> int:
+        return len(self.base)
+
+    def __getitem__(self, i: int) -> dict[str, torch.Tensor]:
+        b, L = self.base, self.seq_len
+        e, t = int(b.sample_episode[i]), int(b.sample_t[i])
+        n = min(L, int(self.ep_len[e]) - t)
+        f0, t0 = b.frame_start[e] + t, b.trans_start[e] + t
+        frames = np.zeros((L + 1, SIZE, SIZE, 3), dtype=np.uint8)
+        frames[: n + 1] = b.frames[f0 : f0 + n + 1]
+        actions = np.zeros(L, dtype=np.int64)
+        rewards = np.zeros(L, dtype=np.int64)
+        terminated = np.zeros(L, dtype=bool)
+        actions[:n], rewards[:n], terminated[:n] = (
+            b.actions[t0 : t0 + n],
+            b.rewards[t0 : t0 + n],
+            b.terminated[t0 : t0 + n],
+        )
+        return {
+            "frames": torch.from_numpy(frames).permute(0, 3, 1, 2),  # (L+1, 3, 64, 64) uint8
+            "actions": torch.from_numpy(actions),
+            "rewards": torch.from_numpy(rewards),  # -1, 0 ou 1
+            "terminated": torch.from_numpy(terminated),
+            "mask": torch.arange(L) < n,
+        }

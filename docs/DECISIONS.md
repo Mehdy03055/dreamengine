@@ -194,3 +194,7 @@ Différences voulues : **bruit sur les images de contexte** pendant l'entraînem
 ### D-030 : entraînement reproductible et reprenable
 
 Le lot et le bruit de chaque pas sont tirés de (graine, numéro du pas). Un entraînement interrompu (Ctrl-C, coupure, durée `--hours` écoulée) sauvegarde un checkpoint complet (poids, EMA, optimiseur, calendrier du lr), et relancer la même commande reprend exactement là où il s'était arrêté : un test vérifie que 3 + 3 pas donnent les mêmes poids que 6 pas d'une traite. C'est indispensable sur un portable, où une mise en veille ou une mise à jour Windows peut couper une nuit d'entraînement. La perte de validation est mesurée avec l'EMA sur des lots et un bruit fixes, pour être comparable d'un point de contrôle à l'autre.
+
+### D-031 : modèle récompense/fin entraîné sur des séquences où les événements rares pèsent 50 %
+
+Les séquences de 19 transitions qui contiennent une récompense non nulle ou une fin de partie ne représentent qu'une minorité des données (l'ordre de 30 % pour Snake, moins pour Breakout). Elles sont tirées avec une probabilité telle qu'elles forment 50 % des lots (`rare_fraction`), comme le demande §6.3. Sans cela, répondre toujours « 0, pas de fin » serait juste plus de 90 % du temps et le modèle n'apprendrait rien d'utile. Le F1 est mesuré sur la validation sans sur-échantillonnage, donc sur la distribution réelle. Le modèle est entraîné après le world model, dans la même commande `dream train`, et ne démarre pas si le world model s'est arrêté avant son objectif.

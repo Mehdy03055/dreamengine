@@ -95,6 +95,28 @@ class WorldModelSection(StrictModel):
     seed: int = 0
 
 
+class RewardEndSection(StrictModel):
+    """Modèle récompense/fin : CNN + LSTM (§6.3), valeurs de départ de DIAMOND (D-029)."""
+
+    channels: list[int] = Field(default_factory=lambda: [32, 32, 32, 32])
+    depths: list[int] = Field(default_factory=lambda: [2, 2, 2, 2])
+    cond: int = Field(128, gt=0)
+    lstm: int = Field(512, gt=0)
+    seq_len: int = Field(19, gt=0, description="Longueur des séquences : horizon d'imagination (15) + contexte (4).")
+    rare_fraction: float = Field(0.5, ge=0, lt=1, description="Part visée de séquences avec un événement rare.")
+    batch_size: int = Field(32, gt=0)
+    lr: float = Field(1e-4, gt=0)
+    weight_decay: float = Field(1e-2, ge=0)
+    warmup_steps: int = Field(100, ge=0)
+    max_grad_norm: float = Field(100.0, gt=0)
+    steps: int = Field(20_000, gt=0)
+    ckpt_every: int = Field(1000, gt=0)
+    eval_every: int = Field(2500, gt=0)
+    val_segments: int = Field(2000, gt=0, description="Séquences de validation pour mesurer le F1.")
+    num_workers: int = Field(3, ge=0)
+    seed: int = 0
+
+
 class Config(StrictModel):
     game: GameSection
     collect: CollectSection = Field(default_factory=CollectSection)
@@ -102,6 +124,7 @@ class Config(StrictModel):
     human: HumanSection = Field(default_factory=HumanSection)
     diffusion: DiffusionSection = Field(default_factory=DiffusionSection)
     world_model: WorldModelSection = Field(default_factory=WorldModelSection)
+    reward_end: RewardEndSection = Field(default_factory=RewardEndSection)
 
 
 def load_config(path: Path) -> Config:

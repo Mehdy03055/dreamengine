@@ -33,12 +33,20 @@ CHECKPOINT = "checkpoint.pt"
 class StepBatchSampler(Sampler[list[int]]):
     """Lots tirés de (graine, numéro du pas) : reprendre au pas k redonne exactement les lots suivants."""
 
-    def __init__(self, n: int, batch_size: int, seed: int, start_step: int = 0) -> None:
+    def __init__(
+        self, n: int, batch_size: int, seed: int, start_step: int = 0, probs: np.ndarray | None = None
+    ) -> None:
         self.n, self.batch_size, self.seed, self.start_step = n, batch_size, seed, start_step
+        self.cdf = None if probs is None else np.cumsum(probs)
 
     def __iter__(self) -> Iterator[list[int]]:
         for step in itertools.count(self.start_step):
-            yield np.random.default_rng([self.seed, step]).integers(self.n, size=self.batch_size).tolist()
+            rng = np.random.default_rng([self.seed, step])
+            if self.cdf is None:
+                yield rng.integers(self.n, size=self.batch_size).tolist()
+            else:  # tirage pondéré (sur-échantillonnage des événements rares)
+                u = rng.random(self.batch_size) * self.cdf[-1]
+                yield np.minimum(np.searchsorted(self.cdf, u, side="right"), self.n - 1).tolist()
 
 
 def build_denoiser(cfg: Config, num_actions: int) -> Denoiser:

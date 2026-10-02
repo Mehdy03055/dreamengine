@@ -76,11 +76,17 @@ def test_commande_train(donnees, tmp_path):
     cfg_path.write_text(
         "game: {name: snake}\nworld_model: {channels: [8, 8], depths: [1, 1], cond: 16, batch_size: 4, "
         "num_workers: 0, eval_every: 100, ckpt_every: 100}\n"
+        "reward_end: {channels: [8, 8], depths: [1, 1], cond: 16, lstm: 32, batch_size: 4, num_workers: 0, "
+        "seq_len: 6, val_segments: 10}\n"
     )
-    args = ["train", "--game", "snake", "--config", str(cfg_path), "--runs-dir", str(runs), "--steps", "3"]
-    result = CliRunner().invoke(app, args)
+    args = ["train", "--game", "snake", "--config", str(cfg_path), "--runs-dir", str(runs)]
+    result = CliRunner().invoke(app, [*args, "--steps", "3", "--reward-steps", "2"])
     assert result.exit_code == 0, result.output
-    assert "pas 3" in result.output
+    assert "World model : pas 3" in result.output
+    assert "Modèle récompense/fin : pas 2" in result.output
+    assert (runs / "snake" / "reward_end" / "checkpoint.pt").exists()
+    result = CliRunner().invoke(app, [*args, "--only", "n_importe_quoi"])
+    assert result.exit_code != 0
 
 
 def test_commande_train_sans_donnees(tmp_path):

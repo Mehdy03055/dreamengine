@@ -119,16 +119,23 @@ def train(
     hours: float | None = typer.Option(None, min=0, help="Arrêter proprement après cette durée (en heures)."),
     restart: bool = typer.Option(False, help="Repartir de zéro au lieu de reprendre le dernier checkpoint."),
     device: str | None = typer.Option(None, help="cuda, mps ou cpu (défaut : le meilleur disponible)."),
+    only: str | None = typer.Option(None, help="N'entraîner qu'une partie : world_model ou reward_end."),
+    reward_steps: int | None = typer.Option(None, min=1, help="Pas du modèle récompense/fin (défaut : config)."),
 ) -> None:
-    """Entraîner le world model de diffusion sur les données de `dream record`.
+    """Entraîner le world model de diffusion, puis le modèle récompense/fin, sur les données de `dream record`.
 
     Reprend automatiquement au dernier checkpoint : relancer la même commande continue l'entraînement.
-    Suivi en direct : tensorboard --logdir runs/<jeu>/world_model/tensorboard
+    --steps et --hours s'appliquent au world model. Suivi en direct :
+    tensorboard --logdir runs/<jeu>
     """
     from dreamengine.data.dataset import build_cache
     from dreamengine.data.storage import EpisodeIndex
     from dreamengine.device import pick_device
+    from dreamengine.world_model.reward_end import train_reward_end
     from dreamengine.world_model.train import train_world_model
+
+    if only not in (None, "world_model", "reward_end"):
+        raise typer.BadParameter("valeurs possibles : world_model, reward_end", param_hint="--only")
 
     cfg, env = _charger(game, config)
     data_dir = runs_dir / game / "data"
@@ -138,10 +145,17 @@ def train(
     typer.echo("Préparation du cache des données (une seule fois, quelques minutes)...")
     cache = build_cache(index)
     dev = pick_device(device)
-    r = train_world_model(
-        cfg, env.action_space.n, cache, runs_dir / game / "world_model", dev, steps=steps, hours=hours, restart=restart
-    )
-    typer.echo(f"World model : pas {r['step']:,} ({r['stopped']}). Checkpoint : {runs_dir / game / 'world_model'}")
+    n_actions = env.action_space.n
+    if only in (None, "world_model"):
+        out = runs_dir / game / "world_model"
+        r = train_world_model(cfg, n_actions, cache, out, dev, steps=steps, hours=hours, restart=restart)
+        typer.echo(f"World model : pas {r['step']:,} ({r['stopped']}). Checkpoint : {out}")
+        if r["stopped"] in ("duree", "interruption"):
+            return  # le modèle récompense/fin attendra la fin du world model
+    if only in (None, "reward_end"):
+        out = runs_dir / game / "reward_end"
+        r = train_reward_end(cfg, n_actions, cache, out, dev, steps=reward_steps, restart=restart)
+        typer.echo(f"Modèle récompense/fin : pas {r['step']:,} ({r['stopped']}). Checkpoint : {out}")
 
 
 @app.command()
