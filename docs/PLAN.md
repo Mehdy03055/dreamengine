@@ -18,7 +18,7 @@ Règles de travail (rappel du cahier des charges, §0) :
 
 | Machine | Caractéristiques | Rôle |
 |---|---|---|
-| **MSI Cyborg 15 A13V** (PC portable Windows) | Intel Core 13<sup>e</sup> gén., 16 Go de RAM, **GeForce RTX 4050 Laptop (6 Go)** ou **RTX 4060 Laptop (8 Go)** selon la variante (A13VE / A13VF), à confirmer avec `nvidia-smi` | Machine cible : entraînements complets, mesure des 15 FPS, démo |
+| **MSI Cyborg 15 A13VF** (PC portable Windows 11) | Intel Core 13<sup>e</sup> gén., 16 Go de RAM, **GeForce RTX 4060 Laptop (8 Go)** (confirmé en semaine 0, voir `DECISIONS.md`) | Machine cible : entraînements complets, mesure des 15 FPS, démo |
 | MacBook (Apple M2) | 8 Go de RAM partagée, GPU Apple (MPS), ~11 Go de disque libre | Développement d'appoint : jeux, CLI, collecte, tests, entraînements courts de vérification |
 
 Le code choisit automatiquement le matériel (`cuda` > `mps` > `cpu`). La RTX 40xx (architecture Ada) gère nativement le bf16 et `torch.compile`, qui fonctionne sous Linux (WSL2) mais mal sous Windows natif. Un U-Net d'environ 4 M de paramètres en 64×64 tient largement dans 6 Go de VRAM.
@@ -174,7 +174,7 @@ Les sorties vont dans `runs/<jeu>/` (données, checkpoints, logs, rapport), un d
 4. **Breakout, plusieurs briques cassées en un pas.** La récompense est une classe dans {−1, 0, +1}. Proposition : la physique garantit au plus une brique cassée par pas.
 5. **Fin de partie.** Le modèle récompense/fin apprend `terminated` (mort, victoire), pas `truncated` (limite de 1 000 pas). Proposition confirmée ?
 6. **Licence du dépôt** (MIT ?) et vérification de la licence de DIAMOND avant toute inspiration directe.
-7. **Variante exacte du MSI** (RTX 4050 6 Go ou RTX 4060 8 Go) et **version de Windows** (le Cyborg est normalement livré sous Windows 11, ce qui règle la question de WSLg).
+7. ~~**Variante exacte du MSI** et **version de Windows**~~ **Réglé en semaine 0** : RTX 4060 Laptop 8 Go, Windows 11, WSLg fonctionnel (voir `DECISIONS.md`).
 
 ## Risques suivis
 

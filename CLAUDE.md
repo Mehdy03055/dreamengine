@@ -8,14 +8,15 @@
 
 ## État du projet
 
-- Aucun code produit pour l'instant. Seul le kit de la semaine 0 existe : `docs/SEMAINE0.md` (procédure) et `scripts/semaine0/` (vérification WSL, test Pygame, banc d'essai d'un U-Net de ~4 M de paramètres).
-- Prochaine étape : Mohamed exécute `docs/SEMAINE0.md` sur le MSI et transmet `runs/semaine0/rapport_wsl.txt` ; Claude en tire les décisions de la semaine 0 dans `docs/DECISIONS.md`. Puis réponses de Mohamed aux « Questions à trancher avant de coder » en fin de `PLAN.md`, puis validation du plan de la semaine 1.
-- Le PyTorch de PyPI est compilé pour CUDA 13 : il faut un pilote NVIDIA 580 ou plus sur le MSI.
+- **Semaine 0 terminée (02/10/2026)** : résultats et décisions D-001 à D-006 dans `docs/DECISIONS.md`. MSI A13VF confirmé (RTX 4060 Laptop 8 Go), WSL2 Ubuntu 24.04 opérationnel, dépôt cloné dans `~/dreamengine` sous WSL. Verdict : la semaine 2 tient (100k pas ≈ 3,7 h au batch 64 avec `torch.compile`, inférence à 81 images/s).
+- Seul le kit de la semaine 0 existe comme code : `scripts/semaine0/` (hors paquet `dreamengine`).
+- Prochaine étape : réponses de Mohamed aux questions 1 à 6 de « Questions à trancher avant de coder » (fin de `PLAN.md`), puis plan détaillé de la semaine 1 à valider.
+- Mohamed avance pas à pas : lui donner une seule étape à la fois, commandes à copier-coller, et dire exactement quoi renvoyer.
 - **N'écris pas de code avant que Mohamed ait validé le plan de la semaine.**
 
 ## Matériel
 
-- **Machine cible : MSI Cyborg 15 A13V** (Windows 11, 16 Go de RAM, RTX 4050 6 Go ou RTX 4060 8 Go selon la variante, à confirmer avec `nvidia-smi`). Environnement de travail prévu : WSL2 Ubuntu. Entraînements complets, mesure des FPS, démo.
+- **Machine cible : MSI Cyborg 15 A13VF** (Windows 11, 16 Go de RAM dont 10 pour WSL, RTX 4060 Laptop 8 Go, pilote 610). Environnement de travail : WSL2 Ubuntu 24.04, `torch.compile` fonctionnel. Entraînements complets, mesure des FPS, démo.
 - **Machine d'appoint : Mac M2** (8 Go de RAM, MPS, peu de disque libre). Développement, tests, entraînements courts uniquement.
 - Le code doit rester portable (`pathlib`, choix automatique du device `cuda` > `mps` > `cpu`).
 
@@ -34,8 +35,8 @@
 - **29/09/2026** : lecture du cahier des charges ; création du dépôt GitHub privé `Mehdy03055/dreamengine` (pas encore de licence : MIT envisagée, à décider par Mohamed) ; rédaction de `docs/PLAN.md` et de `docs/GUIDE_DREAMENGINE.pdf`.
 - **Vérification du Mac** : Apple M2, 8 Go de RAM, environ 11 Go de disque libre. Suffisant pour coder et tester, pas pour les entraînements complets.
 - **30/09/2026** : identification du PC cible (MSI Cyborg 15 A13V). Claude Desktop installé sur ce PC après correction de l'erreur `0x80073CFF` (réglage de registre `HKLM\SOFTWARE\Policies\Microsoft\Windows\Appx\AllowAllTrustedApps = 1`). Si l'erreur revient, chercher un compte d'école ou d'entreprise (inscription MDM) qui réimpose ce réglage.
-- **Points ouverts** : les 7 « Questions à trancher avant de coder » à la fin de `docs/PLAN.md`. Mohamed n'y a pas encore répondu.
-- **Git** : sur le Mac, les commits sont signés avec une adresse e-mail relais Apple (`@privaterelay.appleid.com`), qui n'est pas rattachée au profil GitHub. Sur le PC, configurer `git config user.name` et `user.email` avec l'adresse souhaitée par Mohamed.
+- **Points ouverts** : les questions 1 à 6 de « Questions à trancher avant de coder » à la fin de `docs/PLAN.md` (la 7 est réglée). Mohamed n'y a pas encore répondu.
+- **Git** : sur le Mac, les commits sont signés avec une adresse e-mail relais Apple (`@privaterelay.appleid.com`), qui n'est pas rattachée au profil GitHub. Sur le PC (WSL), les commits utilisent l'adresse anonyme GitHub `238254076+Mehdy03055@users.noreply.github.com` (D-006).
 
 ## Langue
 

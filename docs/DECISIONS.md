@@ -1,0 +1,56 @@
+# DreamEngine : journal des décisions
+
+Chaque décision de conception non triviale, en 2 ou 3 phrases : quoi, pourquoi, alternatives écartées (cahier des charges, §0).
+
+---
+
+## Semaine 0 : état des lieux (02/10/2026)
+
+### Inventaire de la machine cible
+
+| Élément | Valeur relevée |
+|---|---|
+| PC | MSI Cyborg 15 A13VF |
+| GPU | NVIDIA GeForce RTX 4060 Laptop, 8 Go de VRAM, bf16 pris en charge |
+| Pilote NVIDIA | 610.78 (Windows), CUDA 13.3 côté pilote |
+| RAM | 15,7 Go, dont 10 Go attribués à WSL (+ 8 Go de swap) |
+| Disque | 257 Go libres sur C: |
+| Système | Windows 11, WSL2, Ubuntu 24.04.5 LTS, Python 3.12.3 |
+| Logiciels | PyTorch 2.14.1 (CUDA 13.0), uv 0.12.22, git 2.43.0, gh 2.102.0 |
+| Affichage | WSLg fonctionnel (fenêtre Pygame ouverte, pilote x11) |
+
+### Banc d'essai (`scripts/semaine0/bench_gpu.py`)
+
+U-Net de référence de 3,77 M de paramètres, de même forme et de même coût que le world model prévu (entrée 4 images de contexte + 1 image bruitée en 64x64, conditionnement par normalisation adaptative), en bf16.
+
+| | Sans `torch.compile` | Avec `torch.compile` |
+|---|---|---|
+| Entraînement, batch 32 | 7,7 pas/s · 2,0 Go | 12,0 pas/s · 0,7 Go |
+| Entraînement, batch 64 | 4,1 pas/s · 4,0 Go | 7,6 pas/s · 1,3 Go |
+| Entraînement, batch 128 | 0,9 pas/s · 7,9 Go (saturation) | 3,7 pas/s · 2,6 Go |
+| Entraînement, batch 256 | mémoire insuffisante | 1,9 pas/s · 5,1 Go |
+| Inférence (batch 1, 3 pas d'Euler) | 32,5 images/s | 81,2 images/s |
+
+### D-001 : WSL2 Ubuntu comme environnement de travail
+
+Tout le projet (entraînement, collecte, `dream human`, `dream play`) tourne dans WSL2 Ubuntu 24.04. Le GPU y est visible, WSLg affiche les fenêtres Pygame et `torch.compile` y fonctionne, ce qui n'est pas le cas sous Windows natif. Le repli prévu par le plan (`dream human` en Python Windows natif) n'est pas nécessaire.
+
+### D-002 : 10 Go de RAM pour WSL, pas 12
+
+Le fichier `.wslconfig` existant attribue 10 Go à WSL sur 15,7 Go ; on le garde. Passer à 12 Go, comme le prévoyait le plan, ne laisserait que 3,7 Go à Windows, ce qui est juste avec un navigateur ouvert pour `dream play`. Les données d'entraînement seront lues via un cache `memmap` sur disque, pas chargées en RAM, donc 10 Go suffisent ; on ne réévaluera qu'en cas de manque constaté en semaine 2.
+
+### D-003 : `torch.compile` activé par défaut sur CUDA
+
+Sur le MSI, `torch.compile` double le débit d'entraînement (7,6 contre 4,1 pas/s au batch 64), divise la mémoire par 3 et porte l'inférence de 32 à 81 images/s. Il est donc activé par défaut sur CUDA, avec une option pour le désactiver et un repli automatique en mode normal sur MPS (Mac) et CPU. Prérequis : `build-essential` et `python3-dev` dans WSL (Triton compile du C au premier appel).
+
+### D-004 : batch d'entraînement du world model fixé à 64 au départ
+
+Le débit en images/s plafonne à environ 480 dès le batch 64 avec `torch.compile` : un batch plus grand n'accélère pas l'entraînement et réduit le nombre de mises à jour par époque. Le batch 64 n'occupe que 1,3 Go de VRAM, ce qui laisse de la marge pour grossir le U-Net si la qualité l'exige. Écarté : le batch 128 sans `torch.compile`, qui sature les 8 Go et fait chuter le débit à 0,9 pas/s.
+
+### D-005 : verdict sur le budget de calcul des semaines 2 et 3
+
+100 000 pas au batch 64 prennent environ 3,7 h, soit une nuit d'entraînement par jeu : la semaine 2 tient sur le MSI. Les 15 images/s de `dream play` sont atteints avec une marge de plus de 5 sur le U-Net seul, donc ce critère n'est plus un risque. Le banc d'essai ne mesure ni le chargement des données ni le modèle récompense/fin : on compte une marge de 2 sur les durées réelles.
+
+### D-006 : commits signés avec l'adresse anonyme GitHub
+
+Sur le MSI, `git config user.email` vaut `238254076+Mehdy03055@users.noreply.github.com`. Cette adresse est toujours rattachée au profil GitHub, contrairement à l'adresse relais Apple utilisée sur le Mac, et n'expose pas d'adresse personnelle dans l'historique si le dépôt devient public.
