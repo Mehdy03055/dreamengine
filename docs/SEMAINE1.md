@@ -1,6 +1,7 @@
 # Semaine 1 : plan détaillé
 
-> **Statut : proposition, à valider par Mohamed avant tout code.**
+> **Statut : validé par Mohamed le 02/10/2026** (questions A, B et C : propositions retenues, voir D-014 à D-016).
+> **Avancement :** suivi par les commits, une étape = un commit.
 > Découle de [`PLAN.md`](PLAN.md) (étapes 1.1 à 1.10) et tient compte de la semaine 0 et des décisions D-001 à D-013 de [`DECISIONS.md`](DECISIONS.md).
 
 **Critère d'acceptation (cahier des charges, §7) :** `dream human` fonctionne sur les 2 jeux, `dream record` produit environ 1 M de transitions par jeu, et les tests passent.

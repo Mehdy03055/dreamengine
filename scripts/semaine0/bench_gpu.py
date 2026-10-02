@@ -87,14 +87,14 @@ class UNet(nn.Module):
         c = self.cond_mlp(c)
         h = self.conv_in(x)
         skips = []
-        for blocks, ds in zip(self.down, self.downsample):
+        for blocks, ds in zip(self.down, self.downsample, strict=True):
             for b in blocks:
                 h = b(h, c)
             skips.append(h)
             h = ds(h)
         for b in self.mid:
             h = b(h, c)
-        for blocks, us in zip(self.up, self.upsample):
+        for blocks, us in zip(self.up, self.upsample, strict=True):
             h = torch.cat([us(h), skips.pop()], dim=1)
             for b in blocks:
                 h = b(h, c)
@@ -181,7 +181,9 @@ def main() -> None:
     bf16 = device.type == "cuda" and torch.cuda.is_bf16_supported()
     dtype = torch.bfloat16 if bf16 else torch.float32
 
-    print(f"Python {platform.python_version()} · PyTorch {torch.__version__} · {platform.system()} {platform.release()}")
+    print(
+        f"Python {platform.python_version()} · PyTorch {torch.__version__} · {platform.system()} {platform.release()}"
+    )
     print(f"device : {device}")
     if device.type == "cuda":
         prop = torch.cuda.get_device_properties(0)

@@ -88,3 +88,21 @@ Les proportions 40 % aléatoire, 40 % heuristique et 20 % heuristique bruitée (
 ### D-013 : licence MIT
 
 Le dépôt est publié sous licence MIT, la plus simple et la plus répandue pour un projet de portfolio. Le code de DIAMOND (dépôt `eloialonso/diamond`) sert d'inspiration ; sa licence sera vérifiée avant toute reprise d'un extrait, et rien n'est copié en bloc (cahier des charges, §9).
+
+---
+
+## Semaine 1 : fondations, jeux, collecte
+
+Plan détaillé validé par Mohamed le 02/10/2026 (`docs/SEMAINE1.md`), avec les réponses suivantes à ses questions A, B et C.
+
+### D-014 : Breakout limité à 1 000 pas, comme Snake
+
+Une partie de Breakout est tronquée (`truncated`) après 1 000 pas, comme Snake. Le cahier des charges ne fixe pas de limite pour Breakout, mais une balle qui rebondit en boucle sans toucher de brique produirait une partie infinie, qui bloquerait la collecte et l'évaluation.
+
+### D-015 : début d'épisode complété en répétant la première image
+
+Pour les 3 premières transitions d'un épisode, le contexte de 4 images est complété en répétant l'image initiale, avec l'action « rien » aux positions manquantes (choix de DIAMOND). On garde ainsi les morts précoces, très nombreuses chez Snake avec la politique aléatoire. Écarté : ignorer ces transitions, ce qui ferait perdre une grande partie des morts.
+
+### D-016 : intégration continue sur GitHub
+
+Une GitHub Action lance `ruff` et `pytest` sur CPU à chaque push. Hors cahier des charges, mais peu coûteuse ; elle détecte les régressions sans dépendre d'une machine en particulier.
