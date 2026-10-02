@@ -74,7 +74,9 @@ def record(
     from rich.console import Console
     from rich.table import Table
 
+    from dreamengine.data.dataset import event_stats
     from dreamengine.data.record import record as collecter
+    from dreamengine.data.storage import EpisodeIndex
 
     cfg, _ = _charger(game, config)
     r = collecter(cfg, runs_dir, transitions or cfg.collect.transitions, workers)
@@ -97,6 +99,14 @@ def record(
     console.print(
         f"Validation : {idx['val_episodes']:,} épisodes, {idx['val_transitions']:,} transitions. "
         f"Récompenses +1 : {idx['recompenses_pos']:,} ; -1 : {idx['recompenses_neg']:,}."
+    )
+    stats = event_stats(EpisodeIndex.load(runs_dir / game / "data", game))
+    q = stats["score_cumule"]
+    console.print(
+        f"Événements rares : +1 sur {stats['recompense_pos']:.1%} des transitions, "
+        f"-1 sur {stats['recompense_neg']:.1%}, fin de partie sur {stats['fins']:.1%}. "
+        "Score accumulé au moment de la transition : "
+        f"médiane {q['p50']:.0f}, 90 % sous {q['p90']:.0f}, 99 % sous {q['p99']:.0f}, max {q['max']}."
     )
 
 

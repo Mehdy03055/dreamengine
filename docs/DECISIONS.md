@@ -134,3 +134,7 @@ Chaque épisode reçoit un identifiant `<session>-<processus>-<numéro>`, et son
 ### D-023 : collecte parallèle, chaque processus écrit ses propres épisodes
 
 `dream record` lance un processus par cœur (moins un) avec le mode `spawn` (identique sous Linux, macOS et Windows). Chaque processus reçoit sa part des transitions, son propre générateur dérivé de la graine de la config et du numéro de session, et écrit lui-même ses `.npz` ; seul l'index est écrit par le processus principal, à la fin. On évite ainsi de faire transiter les images entre processus. Une même graine et un même nombre de processus redonnent exactement les mêmes épisodes. Mesuré dans un conteneur à 4 cœurs : 7 800 transitions/s pour Snake, 13 100 pour Breakout, et environ 100 à 140 Mo de `.npz` par million de transitions.
+
+### D-024 : dataset paresseux sur le cache, statistiques lues sans les images
+
+Le cache `memmap` est construit une fois à partir de l'index et reconstruit seulement si la liste des épisodes change (signature des identifiants) ; `meta.json` est écrit en dernier, donc un cache interrompu est refait. `TransitionDataset` n'ouvre le fichier d'images qu'à la première lecture, dans chaque processus du `DataLoader` : sinon, l'envoyer aux processus copierait toutes les images. Mesuré sur 100 000 transitions : 8 800 à 13 000 échantillons/s avec 3 processus, contre environ 480 consommés par l'entraînement (D-004). Les statistiques d'événements rares ne lisent que les récompenses dans les `.npz`, sans décompresser les images.

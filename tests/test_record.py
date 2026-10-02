@@ -23,7 +23,7 @@ def test_petite_collecte(tmp_path):
     assert {e["id"].split("-")[1] for e in index.episodes} == {"00", "01"}
     assert set(s["par_politique"]) == {"random", "heuristic", "noisy"}
     assert all((tmp_path / "snake" / "data" / e["file"]).exists() for e in index.episodes)
-    assert "transitions/s" in sortie and "heuristic" in sortie
+    assert "transitions/s" in sortie and "heuristic" in sortie and "Score accumulé" in sortie
 
 
 def test_relancer_ajoute_une_session(tmp_path):
