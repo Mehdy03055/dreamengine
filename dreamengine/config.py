@@ -57,11 +57,28 @@ class HumanSection(StrictModel):
     scale: int = Field(8, gt=0, le=16, description="Facteur d'agrandissement de la fenêtre.")
 
 
+class DiffusionSection(StrictModel):
+    """Dénoiseur EDM et échantillonneur ; valeurs de départ de DIAMOND (D-029)."""
+
+    sigma_data: float = Field(0.5, gt=0)
+    sigma_offset_noise: float = Field(0.3, ge=0, description="Décalage de couleur aléatoire par canal (offset noise).")
+    train_sigma_loc: float = -0.4
+    train_sigma_scale: float = Field(1.2, gt=0)
+    train_sigma_min: float = Field(2e-3, gt=0)
+    train_sigma_max: float = Field(20.0, gt=0)
+    ctx_noise_max: float = Field(0.5, ge=0, description="Bruit maximal ajouté au contexte à l'entraînement (D-027).")
+    sampling_steps: int = Field(3, ge=1, description="Pas d'Euler par image générée.")
+    sigma_min: float = Field(2e-3, gt=0)
+    sigma_max: float = Field(5.0, gt=0)
+    rho: float = Field(7.0, gt=0)
+
+
 class Config(StrictModel):
     game: GameSection
     collect: CollectSection = Field(default_factory=CollectSection)
     data: DataSection = Field(default_factory=DataSection)
     human: HumanSection = Field(default_factory=HumanSection)
+    diffusion: DiffusionSection = Field(default_factory=DiffusionSection)
 
 
 def load_config(path: Path) -> Config:
