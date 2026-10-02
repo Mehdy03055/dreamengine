@@ -22,9 +22,18 @@ POMME = (230, 40, 40)
 CORPS_CLAIR = np.array([60, 230, 80])  # juste derrière la tête
 CORPS_SOMBRE = np.array([20, 110, 40])  # au bout de la queue
 
+# Museau arrondi : coins avant de la tête laissés au fond, ici pour un serpent qui va vers la droite ;
+# le masque est tourné pour les autres directions.
+_MUSEAU_DROITE = np.zeros((CELL, CELL), dtype=bool)
+_MUSEAU_DROITE[[0, CELL - 1], CELL - 1] = True
+# Pomme arrondie : coins de la case laissés au fond.
+_POMME = np.ones((CELL, CELL), dtype=bool)
+_POMME[[0, 0, -1, -1], [0, -1, 0, -1]] = False
+
 Cell = tuple[int, int]
 DIRECTIONS: dict[int, Cell] = {1: (-1, 0), 2: (1, 0), 3: (0, -1), 4: (0, 1)}
 ACTION_DE: dict[Cell, int] = {d: a for a, d in DIRECTIONS.items()}
+_QUARTS_DE_TOUR = {(0, 1): 0, (-1, 0): 1, (0, -1): 2, (1, 0): 3}  # rotation de _MUSEAU_DROITE par direction
 
 
 def _dans_grille(cell: Cell) -> bool:
@@ -95,9 +104,16 @@ class Snake(DreamGame):
         t = np.linspace(0.0, 1.0, len(corps))[:, None]
         grille[corps[:, 0], corps[:, 1]] = ((1 - t) * CORPS_CLAIR + t * CORPS_SOMBRE).astype(np.uint8)
         grille[self.body[0]] = TETE
+        img = np.repeat(np.repeat(grille, CELL, axis=0), CELL, axis=1)
+
+        # Museau tourné vers la direction du mouvement : elle se lit sur une seule image (D-021).
+        r, c = self.body[0]
+        case = img[r * CELL : (r + 1) * CELL, c * CELL : (c + 1) * CELL]
+        case[np.rot90(_MUSEAU_DROITE, _QUARTS_DE_TOUR[self.direction])] = FOND
         if self.apple is not None:
-            grille[self.apple] = POMME
-        return np.repeat(np.repeat(grille, CELL, axis=0), CELL, axis=1)
+            r, c = self.apple
+            img[r * CELL : (r + 1) * CELL, c * CELL : (c + 1) * CELL][_POMME] = POMME
+        return img
 
     def heuristic_action(self) -> int:
         """Plus court chemin (BFS) vers la pomme en évitant le corps ; sinon, le coup qui laisse le plus d'espace."""

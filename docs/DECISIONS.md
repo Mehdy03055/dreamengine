@@ -122,3 +122,7 @@ Le corps passe du vert clair (près de la tête, elle-même jaune) au vert sombr
 ### D-020 : mode humain plus lent, avec une pause au départ
 
 Retour de Mohamed après les premières parties : le jeu va trop vite, et le serpent meurt avant qu'on ait le temps de réagir. Chaque partie attend désormais une première flèche avant de démarrer, et la cadence passe à 7 pas/s pour Snake et 12 pour Breakout. Ces réglages ne touchent que l'affichage en mode humain : le world model apprend pas par pas, sans notion de durée, et les données collectées sont identiques.
+
+### D-021 : Snake, museau arrondi et pomme arrondie
+
+Demande de Mohamed : un rendu plus soigné. Les coins avant de la tête et les quatre coins de la pomme sont laissés au fond : la tête prend la forme d'un museau qui pointe dans la direction du mouvement, et la pomme s'arrondit. La direction se lit ainsi sur une seule image, ce qui aide le world model, sans ajouter de couleur ni de texture. Écarté : des yeux sombres de 1 pixel, illisibles sur une case de 4x4. Plus généralement, tout ce qui est purement décoratif (effet d'écran rétro, cadre, bandeau soigné) sera appliqué à l'affichage seulement, en semaine 4, pour ne pas compliquer les images que le world model doit apprendre.

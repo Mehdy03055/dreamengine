@@ -19,8 +19,9 @@ def snake(body, direction, apple):
     return env
 
 
-def pixel(obs, cell):
-    return tuple(obs[cell[0] * CELL, cell[1] * CELL])
+def pixel(obs, cell, dr=1, dc=1):
+    """Couleur d'un pixel de la case (par défaut (1, 1), qui n'est jamais un œil ni un coin de pomme)."""
+    return tuple(obs[cell[0] * CELL + dr, cell[1] * CELL + dc])
 
 
 def test_depart_serpent_de_trois_cases_au_centre():
@@ -123,4 +124,24 @@ def test_heuristique_sans_chemin_choisit_le_plus_d_espace():
     env = snake([(5, 5), (5, 4), (5, 3)], (0, 1), apple=None)
     assert env.heuristic_action() in (HAUT, BAS, DROITE)
     obs = env.render()
-    assert np.count_nonzero(obs.reshape(-1, 3).sum(1)) == 3 * CELL * CELL
+    assert np.count_nonzero(obs.reshape(-1, 3).sum(1)) == 3 * CELL * CELL - 2  # 2 coins du museau
+
+
+def test_le_museau_pointe_dans_la_direction_du_mouvement():
+    coins_coupes = {
+        (0, 1): [(0, 3), (3, 3)],
+        (-1, 0): [(0, 0), (0, 3)],
+        (0, -1): [(0, 0), (3, 0)],
+        (1, 0): [(3, 0), (3, 3)],
+    }
+    for direction, coins in coins_coupes.items():
+        env = snake([(8, 8), (8 - direction[0], 8 - direction[1])], direction, apple=(0, 0))
+        case = env.render()[32:36, 32:36]
+        assert sorted(zip(*np.nonzero(case.sum(-1) == 0), strict=True)) == sorted(coins), direction
+
+
+def test_pomme_arrondie():
+    env = snake([(8, 8), (8, 7)], (0, 1), apple=(2, 2))
+    obs = env.render()
+    assert pixel(obs, (2, 2), 0, 0) == (0, 0, 0)  # coin
+    assert pixel(obs, (2, 2), 0, 1) == POMME
