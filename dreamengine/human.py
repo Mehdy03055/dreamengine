@@ -41,8 +41,12 @@ def run_human(
     seed: int | None = None,
     gif: Path | None = None,
     max_frames: int | None = None,
+    pause_au_depart: bool = True,
 ) -> list[int]:
-    """Boucle de jeu ; renvoie les scores des parties terminées."""
+    """Boucle de jeu ; renvoie les scores des parties terminées.
+
+    Avec `pause_au_depart`, chaque partie attend une première touche de jeu avant de démarrer.
+    """
     pygame.init()
     largeur = SIZE * scale
     ecran = pygame.display.set_mode((largeur, largeur + BANDEAU))
@@ -53,6 +57,7 @@ def run_human(
     obs, info = game.reset(seed=seed)
     frames, scores = [obs], []
     termine, appui, n_frames = False, None, 0
+    en_attente = pause_au_depart
     en_cours = True
     while en_cours:
         for event in pygame.event.get():
@@ -61,11 +66,12 @@ def run_human(
             elif event.type == pygame.KEYDOWN and event.key == pygame.K_r:
                 obs, info = game.reset()
                 frames.append(obs)
-                termine, appui = False, None
+                termine, appui, en_attente = False, None, pause_au_depart
             elif event.type == pygame.KEYDOWN and pygame.key.name(event.key) in game.keymap:
                 appui = game.keymap[pygame.key.name(event.key)]
+                en_attente = False
 
-        if not termine:
+        if not termine and not en_attente:
             obs, _, terminated, truncated, info = game.step(_action_clavier(game, appui))
             appui = None
             frames.append(obs)
@@ -77,7 +83,9 @@ def run_human(
         ecran.blit(pygame.transform.scale(image, (largeur, largeur)), (0, 0))
         ecran.fill((25, 25, 25), (0, largeur, largeur, BANDEAU))
         texte = f"score {info['score']}   pas {info['steps']}"
-        if termine:
+        if en_attente:
+            texte = "appuie sur une flèche pour commencer"
+        elif termine:
             texte += "   fin : R rejouer, Échap quitter"
         ecran.blit(police.render(texte, True, (230, 230, 230)), (10, largeur + 9))
         pygame.display.flip()

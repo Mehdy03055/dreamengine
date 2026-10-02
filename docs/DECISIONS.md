@@ -118,3 +118,7 @@ Un jeu est une sous-classe de `DreamGame` (elle-même un `gymnasium.Env`) qui d�
 ### D-019 : Snake, corps dessiné en dégradé de la tête vers la queue
 
 Le corps passe du vert clair (près de la tête, elle-même jaune) au vert sombre (au bout de la queue). Sur une image en aplat, deux segments parallèles du corps se confondent et l'ordre du corps est illisible ; or c'est lui qui dit quelle case la queue libère au pas suivant. Avec le dégradé, le world model lit cet ordre sur une seule image. Écarté : des cases séparées par un liseré noir, qui cachent les liaisons entre segments.
+
+### D-020 : mode humain plus lent, avec une pause au départ
+
+Retour de Mohamed après les premières parties : le jeu va trop vite, et le serpent meurt avant qu'on ait le temps de réagir. Chaque partie attend désormais une première flèche avant de démarrer, et la cadence passe à 7 pas/s pour Snake et 12 pour Breakout. Ces réglages ne touchent que l'affichage en mode humain : le world model apprend pas par pas, sans notion de durée, et les données collectées sont identiques.
