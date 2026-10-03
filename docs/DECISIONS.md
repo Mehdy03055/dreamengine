@@ -226,3 +226,5 @@ Mesures sur le MSI après une nuit d'entraînement (100 000 pas de world model, 
 | F1 du modèle récompense/fin | +1 : 0,999 ; −1 : 0,974 ; fin : 0,974 |
 
 **Verdict : cohérent sur 200 pas** (critère de D-025). Reste à vérifier en jeu interactif dans le navigateur (`dream play`, §7 : « Snake jouable dans le navigateur à 15 FPS ou plus »).
+
+**Essai de `dream play` sur le MSI (03/10/2026, vidéo de 89 s envoyée par Mohamed)** : le serpent obéit aux flèches, mange, grandit (jusqu'à 9 pommes et 176 pas dans une même partie), la nouvelle pomme réapparaît à chaque fois, et la mort contre un mur est prédite (score −1, fin de partie). La vitesse de génération affichée varie de 18 à 38 images/s : elle baisse brièvement juste après une pomme mangée (image regénérée avec 20 passes) et reste au-dessus des 15 exigées. **Critère d'acceptation de la semaine 2 atteint pour Snake** : jouable dans le navigateur à plus de 15 images/s, cohérent sur 200 pas.
