@@ -15,6 +15,7 @@
 - 2.9 validée sur le MSI (03/10/2026) : Snake jouable dans le navigateur, 18 à 38 images/s, pomme qui réapparaît, mort prédite. **Critère de la semaine 2 atteint pour Snake.**
 - Prochaine action de Mohamed : nuit d'entraînement de Breakout (2.10) : `uv run dream train --game breakout`.
 - `docs/COMPRENDRE_DREAMENGINE.pdf` : document de compréhension pour Mohamed (semaines 0 à 2).
+- Pistes pour l'après-projet, discutées le 03/10/2026, à écrire dans la section « Perspectives » de `docs/REPORT.md` en semaine 4 : (1) publier les passes adaptatives (D-034) avec la mesure du hasard (D-035) ; (2) rêve exécuté dans le navigateur (distillation à 1 passe, ONNX, WebGPU) ; (3) Tetris comme jeu très aléatoire ; (4) comparaison à DIAMOND sur Atari ; (5) collecte itérative, ensembles de world models contre les exploits ; (6) un world model multi-jeux ; (7) règles modifiables par texte. Recommandation donnée : 1 puis 2.
 - Retours de Mohamed déjà intégrés : mode humain plus lent avec pause au départ (D-020), museau et pomme arrondis (D-021). Habillage décoratif prévu à l'affichage seulement, en semaine 4.
 - Mohamed avance pas à pas : lui donner une seule étape à la fois, commandes à copier-coller, et dire exactement quoi renvoyer. Il ne connaît pas forcément le vocabulaire technique : l'expliquer simplement.
 - **N'écris pas de code avant que Mohamed ait validé le plan de la semaine.**
