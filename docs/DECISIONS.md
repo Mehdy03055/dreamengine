@@ -210,3 +210,19 @@ Constat sur le MSI après 11 600 pas (GIF d'aperçu, 02/10/2026) : le rêve de S
 ### D-034 : passes adaptatives, beaucoup de passes seulement après un événement rare
 
 Mesure sur le MSI avec le world model de Snake entraîné (100 000 pas, 03/10/2026), sur 256 transitions où une pomme vient d'être mangée : la nouvelle pomme est correctement générée dans 35 % des cas avec 3 passes, 75 % avec 5 et 96 % avec 10 ; le hasard d'EDM (γ = 0,4) n'aide pas (65 % et 90 %). Hors de ces événements, 3 passes suffisent (97 % d'images valides en général, événements compris). Or une seule pomme ratée casse un rollout pour toujours, et un rollout de 200 pas mange une quinzaine de pommes : il faut plus de 99 % de réussite par pomme pour tenir le critère des 90 % (D-025), et 10 passes partout ne laisseraient que 19 images/s. D'où la règle : l'image est générée avec peu de passes ; si le modèle récompense/fin (F1 de 0,999 sur les pommes) y voit un point marqué ou perdu, elle est regénérée avec beaucoup plus de passes, et la mémoire du modèle récompense/fin est recalculée sur la nouvelle image. Le coût moyen reste proche de celui des passes ordinaires, puisque les événements ne représentent que 4,5 % des pas, et la règle ne dépend d'aucune connaissance propre à Snake. `dream train --only drift` choisit le plus petit nombre de passes ordinaires qui atteint 99 % d'images valides hors événement, le plus petit nombre de passes après un événement qui atteint 99 % (parmi 10, 20, 40), puis mesure la vitesse moyenne en jeu. Le F1 du modèle récompense/fin, mesuré le même jour (+1 : 0,999 ; −1 : 0,974 ; fin : 0,974), confirme que ce déclencheur est fiable.
+
+### Bilan du world model de Snake (03/10/2026)
+
+Mesures sur le MSI après une nuit d'entraînement (100 000 pas de world model, 20 000 pas de modèle récompense/fin) et le choix automatique de l'échantillonneur (D-034) :
+
+| Mesure | Résultat |
+|---|---|
+| Erreur à 1 pas sur la validation | MSE 0,00004 ; SSIM 0,999 |
+| Passes ordinaires : images valides hors événement | 3 passes : 100 % ; 5 passes : 100 % |
+| Passes après un événement rare : nouvelle pomme correcte | 10 : 96 % ; 20 : 99 % ; 40 : 100 % |
+| Réglage retenu | 3 passes, 20 après un événement, bruit de contexte 0,15 |
+| Vitesse en jeu (un rêve, modèle récompense/fin compris) | 44 images/s |
+| Cohérence sur 200 pas (46 rollouts) | 100 % d'images valides au dernier pas ; écart à la palette 0 |
+| F1 du modèle récompense/fin | +1 : 0,999 ; −1 : 0,974 ; fin : 0,974 |
+
+**Verdict : cohérent sur 200 pas** (critère de D-025). Reste à vérifier en jeu interactif dans le navigateur (`dream play`, §7 : « Snake jouable dans le navigateur à 15 FPS ou plus »).

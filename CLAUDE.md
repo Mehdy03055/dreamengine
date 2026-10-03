@@ -11,9 +11,9 @@
 - **Semaine 0 terminée (02/10/2026)** : décisions D-001 à D-006 dans `docs/DECISIONS.md`. MSI A13VF (RTX 4060 Laptop 8 Go), WSL2 Ubuntu 24.04, dépôt dans `~/dreamengine` sous WSL. Semaine 2 tenable (100k pas ≈ 3,7 h au batch 64 avec `torch.compile`, inférence à 81 images/s).
 - **Semaine 1 terminée (02/10/2026)** : étapes 1.1 à 1.10 (96 tests, CI verte), décisions D-007 à D-024, bilan chiffré en fin de `docs/DECISIONS.md`. Collecte complète faite sur le MSI : 1 M de transitions par jeu dans `~/dreamengine/runs/<jeu>/data/` (18 s pour Snake, 11 s pour Breakout). GIF des deux jeux dans `docs/gifs/` et le README.
 - **Semaine 2 (plan `docs/SEMAINE2.md` validé, D-025 à D-032)** : étapes 2.1 à 2.7 codées et testées (130 tests) le 02/10/2026. `dream train --game <jeu>` enchaîne world model (reprise automatique, `--hours`), modèle récompense/fin, puis mesure de la dérive (rapport `runs/<jeu>/world_model/drift.md`).
-- 2.8 : nuit d'entraînement de Snake terminée (03/10/2026) ; erreur à 1 pas MSE 0,00004, SSIM 0,999 ; images toujours nettes (écart palette 0) ; F1 récompense/fin : +1 0,999, −1 0,974, fin 0,974. Seul défaut : la nouvelle pomme n'apparaît pas toujours (35 % à 3 passes, 75 % à 5, 96 % à 10). Parade : passes adaptatives (D-034), codées et poussées.
-- Prochaine action de Mohamed : `git pull` puis `uv run dream train --game snake --only drift`, et envoyer verdict + tableau des passes.
-- 2.9 `dream play` codé et testé (page vérifiée dans Chromium) ; à essayer sur le MSI après le rapport. Reste 2.10 (nuit Breakout).
+- 2.8 terminée (03/10/2026) : **rêve de Snake cohérent sur 200 pas** (100 % d'images valides au pas 200, 46 rollouts), 44 images/s en jeu, avec passes adaptatives (3 passes, 20 après un événement, D-034). Bilan chiffré en fin de `docs/DECISIONS.md`.
+- Prochaine action de Mohamed : `dream play --game snake` sur le MSI (critère « jouable dans le navigateur à 15 FPS ou plus »), puis nuit de Breakout (2.10).
+- `docs/COMPRENDRE_DREAMENGINE.pdf` : document de compréhension pour Mohamed (semaines 0 à 2).
 - Retours de Mohamed déjà intégrés : mode humain plus lent avec pause au départ (D-020), museau et pomme arrondis (D-021). Habillage décoratif prévu à l'affichage seulement, en semaine 4.
 - Mohamed avance pas à pas : lui donner une seule étape à la fois, commandes à copier-coller, et dire exactement quoi renvoyer. Il ne connaît pas forcément le vocabulaire technique : l'expliquer simplement.
 - **N'écris pas de code avant que Mohamed ait validé le plan de la semaine.**
@@ -39,7 +39,7 @@
 - **29/09/2026** : lecture du cahier des charges ; création du dépôt GitHub privé `Mehdy03055/dreamengine` (licence MIT décidée le 02/10/2026) ; rédaction de `docs/PLAN.md` et de `docs/GUIDE_DREAMENGINE.pdf`.
 - **Vérification du Mac** : Apple M2, 8 Go de RAM, environ 11 Go de disque libre. Suffisant pour coder et tester, pas pour les entraînements complets.
 - **30/09/2026** : identification du PC cible (MSI Cyborg 15 A13V). Claude Desktop installé sur ce PC après correction de l'erreur `0x80073CFF` (réglage de registre `HKLM\SOFTWARE\Policies\Microsoft\Windows\Appx\AllowAllTrustedApps = 1`). Si l'erreur revient, chercher un compte d'école ou d'entreprise (inscription MDM) qui réimpose ce réglage.
-- **Points ouverts** : résultats de l'entraînement de Snake sur le MSI.
+- **Points ouverts** : essai de `dream play` sur le MSI ; entraînement de Breakout.
 - **Git** : sur le Mac, les commits sont signés avec une adresse e-mail relais Apple (`@privaterelay.appleid.com`), qui n'est pas rattachée au profil GitHub. Sur le PC (WSL), les commits utilisent l'adresse anonyme GitHub `238254076+Mehdy03055@users.noreply.github.com` (D-006).
 
 ## Langue
