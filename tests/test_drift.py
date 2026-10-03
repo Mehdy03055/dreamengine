@@ -56,7 +56,8 @@ def run(tmp_path_factory):
         "eval_every: 100, ckpt_every: 100}\n"
         "reward_end: {channels: [8, 8], depths: [1, 1], cond: 16, lstm: 32, batch_size: 4, num_workers: 0, "
         "seq_len: 6, val_segments: 10}\n"
-        "drift: {rollouts: 3, horizon: 8, one_step: 16, sampler_steps: [1, 2], sampler_events: 8, min_fps: 0.1}\n"
+        "drift: {rollouts: 3, horizon: 8, one_step: 16, sampler_steps: [1, 2], sampler_event_steps: [2, 3], "
+        "sampler_events: 8, min_fps: 0.1}\n"
     )
     return runs, cfg
 
@@ -82,8 +83,9 @@ def test_commande_train_complete_avec_derive(run):
         assert (wm / fichier).exists(), fichier
     synthese = json.loads((wm / "drift.json").read_text())
     assert synthese["ctx_noise"] in (0.0, 0.05, 0.15)
-    assert len(synthese["echantillonneur"]["lignes"]) == 4  # 2 nombres de pas x 2 niveaux de hasard
-    assert json.loads((wm / "dream.json").read_text()).keys() == {"ctx_noise", "sampling_steps", "churn"}
+    assert [lg["steps"] for lg in synthese["echantillonneur"]["ordinaire"]] == [1, 2]
+    assert [lg["steps"] for lg in synthese["echantillonneur"]["evenement"]] == [2, 3]
+    assert json.loads((wm / "dream.json").read_text()).keys() == {"ctx_noise", "sampling_steps", "event_steps"}
     assert "Réglage de l'échantillonneur" in (wm / "drift.md").read_text()
     assert synthese["reference_vraies_images"]["valide"] == 1.0
     assert "F1" in (wm / "drift.md").read_text()
@@ -91,8 +93,8 @@ def test_commande_train_complete_avec_derive(run):
     from dreamengine.world_model.dream import DreamEnv
 
     env = DreamEnv.from_run(runs / "snake", torch.device("cpu"))
-    assert (env.ctx_noise, env.sampling_steps, env.churn) == (
+    assert (env.ctx_noise, env.sampling_steps, env.event_steps) == (
         synthese["ctx_noise"],
         synthese["sampling_steps"],
-        synthese["churn"],
+        synthese["event_steps"],
     )

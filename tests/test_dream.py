@@ -70,3 +70,28 @@ def test_rejouer_des_actions():
     actions = np.random.default_rng(0).integers(0, 5, (2, 3 + 5))
     reve = replay(DreamEnv(denoiser, None, torch.device("cpu")), frames, actions, horizon=5)
     assert reve.shape == (2, 5, 64, 64, 3) and reve.dtype == np.uint8
+
+
+def test_passes_supplementaires_apres_un_evenement():
+    denoiser, reward_end = modeles()
+    frames, actions = depart()
+    env = DreamEnv(denoiser, reward_end, torch.device("cpu"), sampling_steps=2, event_steps=7)
+    appels = []
+    generer = env._generer
+
+    def espion(ctx, actions4, steps):
+        appels.append((len(ctx), steps))
+        return generer(ctx, actions4, steps)
+
+    env._generer = espion
+    head = reward_end.head[-1]
+    for classe, attendu in ((1, [(2, 2)]), (2, [(2, 2), (2, 7)])):  # 1 : « 0 point » ; 2 : « +1 » prédit
+        torch.nn.init.zeros_(head.weight)
+        with torch.no_grad():
+            head.bias.zero_()
+            head.bias[classe] = 10.0
+        appels.clear()
+        env.reset(frames, actions)
+        _, recompense, _ = env.step([1, 2])
+        assert appels == attendu
+        assert recompense.tolist() == [classe - 1] * 2

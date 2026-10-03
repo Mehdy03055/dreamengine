@@ -29,9 +29,13 @@ class DreamEnv:
         sampling_steps: int | None = None,
         churn: float | None = None,
         compile: bool = False,
+        event_steps: int | None = None,
     ) -> None:
         self.denoiser, self.reward_end, self.device = denoiser.eval(), reward_end, device
         self.ctx_noise, self.sampling_steps, self.churn = ctx_noise, sampling_steps, churn
+        # Passes adaptatives (D-034) : une image où le modèle récompense/fin voit un point marqué est
+        # regénérée avec `event_steps` passes, car c'est là que le jeu tire du hasard (nouvelle pomme).
+        self.event_steps = event_steps
         if compile and device.type == "cuda":  # en jeu, batch 1 : la compilation double la vitesse (D-003)
             self.denoiser.net = torch.compile(self.denoiser.net)
         if reward_end is not None:
@@ -75,12 +79,20 @@ class DreamEnv:
         a = torch.as_tensor(np.asarray(actions), device=self.device, dtype=torch.long).reshape(-1)
         actions4 = torch.cat([self.prev_actions, a[:, None]], dim=1)
         with autocast(self.device):
-            image = to_uint8(sample(self.denoiser, self.ctx, actions4, self.ctx_noise, self.sampling_steps, self.churn))
+            image = self._generer(self.ctx, actions4, self.sampling_steps)
             suivante = to_unit(image)  # le contexte est exactement l'image montrée, arrondie au pixel
             if self.reward_end is not None:
+                etat_avant = self.state
                 logits_r, logits_f, self.state = self.reward_end(
-                    self.ctx[:, -1:], a[:, None], suivante[:, None], self.state
+                    self.ctx[:, -1:], a[:, None], suivante[:, None], etat_avant
                 )
+                evenement = logits_r[:, 0].argmax(-1) != 1  # un point marqué ou perdu est prédit
+                if self.event_steps and evenement.any():
+                    image[evenement] = self._generer(self.ctx[evenement], actions4[evenement], self.event_steps)
+                    suivante = to_unit(image)
+                    logits_r, logits_f, self.state = self.reward_end(
+                        self.ctx[:, -1:], a[:, None], suivante[:, None], etat_avant
+                    )
                 recompense, fin = logits_r[:, 0].argmax(-1) - 1, logits_f[:, 0].argmax(-1).bool()
             else:
                 recompense = torch.zeros(len(a), dtype=torch.long, device=self.device)
@@ -88,6 +100,9 @@ class DreamEnv:
         self.ctx = torch.cat([self.ctx[:, 1:], suivante[:, None]], dim=1)
         self.prev_actions = actions4[:, 1:]
         return image.permute(0, 2, 3, 1), recompense, fin
+
+    def _generer(self, ctx: torch.Tensor, actions4: torch.Tensor, steps: int | None) -> torch.Tensor:
+        return to_uint8(sample(self.denoiser, ctx, actions4, self.ctx_noise, steps, self.churn))
 
 
 @torch.no_grad()

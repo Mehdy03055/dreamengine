@@ -128,9 +128,13 @@ class DriftSection(StrictModel):
     min_validity: float = Field(0.9, ge=0, le=1, description="Part minimale d'images valides au dernier pas.")
     max_palette_ratio: float = Field(2.0, gt=0, description="Écart à la palette au dernier pas / au pas 1.")
     palette_floor: float = Field(0.01, ge=0, description="Écart à la palette toléré quel que soit le pas 1.")
-    sampler_steps: list[int] = Field(default_factory=lambda: [3, 5, 10], description="Pas d'Euler comparés (D-033).")
-    sampler_churn: list[float] = Field(default_factory=lambda: [0.0, 0.4], description="γ comparés (D-033).")
+    sampler_steps: list[int] = Field(default_factory=lambda: [3, 5], description="Passes ordinaires comparées.")
+    sampler_event_steps: list[int] = Field(
+        default_factory=lambda: [10, 20, 40], description="Passes après un événement rare comparées (D-034)."
+    )
     sampler_events: int = Field(256, gt=0, description="Transitions avec événement rare pour comparer les réglages.")
+    min_base_validity: float = Field(0.99, ge=0, le=1, description="Validité visée hors événement (D-034).")
+    min_event_validity: float = Field(0.99, ge=0, le=1, description="Validité visée après un événement (D-034).")
     min_fps: float = Field(20.0, gt=0, description="Images/s minimales en jeu (15 exigées + marge, D-026).")
 
 

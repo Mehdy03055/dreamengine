@@ -101,6 +101,13 @@ def planche(vrai: np.ndarray, reve: np.ndarray, path: Path, n: int = 4) -> None:
     Image.fromarray(img).resize((img.shape[1] * 3, img.shape[0] * 3), Image.NEAREST).save(path)
 
 
+def _valide(synthese: dict, cle: str, steps: int) -> float | None:
+    for lg in synthese["echantillonneur"][cle]:
+        if lg["steps"] == steps:
+            return lg["valide"]
+    return None
+
+
 def _fmt(v, pct=False) -> str:
     if v is None:
         return "n/a"
@@ -127,7 +134,7 @@ def write_report(synthese: dict[str, Any], w: dict, reve: np.ndarray, cfg: Confi
         f"dernier pas au plus {d.max_palette_ratio:g} fois celui du pas 1 (plancher {d.palette_floor:g}).",
         "",
         f"**Verdict : {'cohérent' if v['coherent'] else 'pas encore cohérent'} sur {horizon} pas** "
-        f"(échantillonneur : {synthese['sampling_steps']} pas, γ {synthese['churn']} ; bruit de contexte : "
+        f"(passes : {synthese['sampling_steps']}, {synthese['event_steps']} après un événement ; bruit de contexte : "
         f"{synthese['ctx_noise']}). Validité au dernier pas : "
         f"{_fmt(v['validite_finale'], True)} ; écart à la palette : {_fmt(v['palette_finale'])} "
         f"(seuil {_fmt(v['seuil_palette'])}).",
@@ -136,21 +143,24 @@ def write_report(synthese: dict[str, Any], w: dict, reve: np.ndarray, cfg: Confi
         f"SSIM {synthese['un_pas']['ssim']:.3f}. Vraies images : écart à la palette "
         f"{_fmt(ref['palette'])}, validité {_fmt(ref['valide'], True)}.",
         "",
-        "## Réglage de l'échantillonneur",
+        "## Réglage de l'échantillonneur (passes adaptatives, D-034)",
         "",
-        "Pour chaque réglage : part d'images structurellement valides générées juste après un événement rare "
-        "(nouvelle pomme, brique cassée), puis sur des transitions quelconques, et images/s en jeu (un rêve, "
-        f"modèle récompense/fin compris). Retenu : le plus fiable parmi ceux qui atteignent {d.min_fps:g} images/s "
-        "(D-033).",
+        "Une image ordinaire est générée avec peu de passes ; quand le modèle récompense/fin voit un point "
+        "marqué, l'image est regénérée avec plus de passes, car c'est là que le jeu tire du hasard (nouvelle "
+        "pomme). Chaque nombre de passes est jugé sur la part d'images structurellement valides qu'il produit, "
+        f"à partir de vraies images (objectif : {d.min_base_validity:.0%} et {d.min_event_validity:.0%}).",
         "",
-        "| Pas | γ | Valides après un événement | Valides en général | Images/s | Retenu |",
-        "|---|---|---|---|---|---|",
+        "| Passes | Images ordinaires valides | Images après un événement rare valides |",
+        "|---|---|---|",
         *[
-            f"| {lg['steps']} | {lg['churn']} | {_fmt(lg.get('valide_evenement'), True)} | "
-            f"{_fmt(lg.get('valide_tous'), True)} | {lg['fps']:.0f} | "
-            f"{'oui' if lg == synthese['echantillonneur']['choix'] else ''} |"
-            for lg in synthese["echantillonneur"]["lignes"]
+            f"| {n} | {_fmt(_valide(synthese, 'ordinaire', n), True)} | "
+            f"{_fmt(_valide(synthese, 'evenement', n), True)} |"
+            for n in sorted({lg["steps"] for k in ("ordinaire", "evenement") for lg in synthese["echantillonneur"][k]})
         ],
+        "",
+        f"**Retenu : {synthese['sampling_steps']} passes, {synthese['event_steps']} après un événement rare, soit "
+        f"{synthese['echantillonneur']['fps']:.0f} images/s en jeu** (modèle récompense/fin compris ; "
+        f"{d.min_fps:g} visées).",
         "",
         "## Dérive sur les rollouts",
         "",
