@@ -35,6 +35,7 @@ class DreamGame(gym.Env):
     metadata: ClassVar[dict[str, Any]] = {"render_modes": ["rgb_array"]}
 
     Params: ClassVar[type[GameParams]] = GameParams
+    random_outcome_grid: ClassVar[tuple[int, int] | None] = None  # forme des issues de `random_outcome`
     action_names: ClassVar[tuple[str, ...]]
     keymap: ClassVar[dict[str, int]]  # nom de touche Pygame -> action, pour `dream human`
 
@@ -100,5 +101,13 @@ class DreamGame(gym.Env):
         """Dit si une image (64, 64, 3) a la structure d'une vraie image du jeu, sans connaître son état.
 
         Sert à mesurer la cohérence du rêve sans référence (D-025). None : le jeu ne fournit pas ce test.
+        """
+        return None
+
+    @staticmethod
+    def random_outcome(img: np.ndarray) -> int | None:
+        """Issue du tirage au hasard que fait le jeu, lue sur l'image (Snake : la case de la nouvelle pomme).
+
+        Sert à vérifier que le rêve tire son hasard comme le vrai jeu. None : pas de hasard lisible.
         """
         return None

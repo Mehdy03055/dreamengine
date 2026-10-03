@@ -87,6 +87,34 @@ def plot_curves(synthese: dict[str, Any], cfg: Config, path: Path) -> None:
     plt.close(fig)
 
 
+# Rampe séquentielle bleue (outil dataviz) : du plus clair (rare) au plus foncé (fréquent).
+RAMPE_BLEUE = ["#fcfcfb", "#cde2fb", "#9ec5f4", "#6da7ec", "#3987e5", "#256abf", "#184f95", "#0d366b"]
+
+
+def plot_hasard(hasard: dict[str, Any], path: Path) -> None:
+    """Deux cartes côte à côte, même échelle : où le vrai jeu et le rêve placent l'élément aléatoire."""
+    from matplotlib.colors import LinearSegmentedColormap
+
+    h, w = hasard["grille"]
+    cartes = [np.array(hasard[k], dtype=float).reshape(h, w) for k in ("vrai", "reve")]
+    cartes = [c / c.sum() for c in cartes]
+    vmax = max(c.max() for c in cartes)
+    cmap = LinearSegmentedColormap.from_list("bleu", RAMPE_BLEUE)
+    fig, axes = plt.subplots(1, 2, figsize=(7.4, 3.6), facecolor=FOND)
+    for ax, carte, titre in zip(axes, cartes, ("Vrai jeu", "Rêve"), strict=True):
+        image = ax.imshow(carte, cmap=cmap, vmin=0, vmax=vmax)
+        ax.set_title(titre, color=TEXTE, fontsize=11, loc="left")
+        ax.set_xticks([])
+        ax.set_yticks([])
+        for cote in ax.spines.values():
+            cote.set_color(GRILLE)
+    barre = fig.colorbar(image, ax=axes, fraction=0.046, pad=0.04)
+    barre.set_label("part des tirages", color=TEXTE_2, fontsize=9)
+    barre.ax.tick_params(colors=TEXTE_2, labelsize=8)
+    fig.savefig(path, dpi=120, facecolor=FOND, bbox_inches="tight")
+    plt.close(fig)
+
+
 def planche(vrai: np.ndarray, reve: np.ndarray, path: Path, n: int = 4) -> None:
     """Pour n rollouts : vraie image au-dessus, image rêvée en dessous, à plusieurs pas."""
     horizon = reve.shape[1]
@@ -192,6 +220,34 @@ def write_report(synthese: dict[str, Any], w: dict, reve: np.ndarray, cfg: Confi
         "",
         "Rollout complet, vrai jeu à gauche et rêve à droite : [drift_rollout.gif](drift_rollout.gif).",
     ]
+    hasard = synthese.get("hasard")
+    if hasard:
+        plot_hasard(hasard, out / "drift_hasard.png")
+        meme = hasard["p_valeur"] >= 0.05
+        lignes += [
+            "",
+            "## Le hasard du rêve (D-035)",
+            "",
+            f"Sur {hasard['tirages']} contextes de validation pris juste après un point marqué, on compare la case "
+            "où le vrai jeu a placé l'élément aléatoire (la nouvelle pomme) et celle où le rêve le place, à partir "
+            "des mêmes images. Les cases sont regroupées en 16 zones de l'écran ; l'écart est la distance de "
+            "variation totale entre les deux répartitions (0 : identiques, 1 : disjointes), et la p-valeur vient "
+            f"d'un test de permutation ({cfg.drift.permutations} permutations).",
+            "",
+            "| Tirages comparés | Illisibles | Écart entre répartitions | p-valeur |",
+            "|---|---|---|---|",
+            f"| {hasard['tirages']} | {hasard['illisibles']} | {hasard['ecart']:.3f} | {hasard['p_valeur']:.3f} |",
+            "",
+            "**Conclusion :** "
+            + (
+                "aucune différence détectable entre les tirages du rêve et ceux du vrai jeu (p ≥ 0,05)."
+                if meme
+                else "le rêve ne place pas l'élément aléatoire comme le vrai jeu (p < 0,05) : un agent entraîné "
+                "dans le rêve pourrait apprendre une préférence qui n'existe pas dans le vrai jeu."
+            ),
+            "",
+            "![Répartition des tirages, vrai jeu et rêve](drift_hasard.png)",
+        ]
     reward_end = run_dir / "reward_end" / "reward_end.json"
     if reward_end.exists():
         m = json.loads(reward_end.read_text())

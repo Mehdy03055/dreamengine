@@ -136,6 +136,8 @@ class DriftSection(StrictModel):
     min_base_validity: float = Field(0.99, ge=0, le=1, description="Validité visée hors événement (D-034).")
     min_event_validity: float = Field(0.99, ge=0, le=1, description="Validité visée après un événement (D-034).")
     min_fps: float = Field(20.0, gt=0, description="Images/s minimales en jeu (15 exigées + marge, D-026).")
+    random_events: int = Field(1024, gt=0, description="Tirages comparés entre rêve et vrai jeu (D-035).")
+    permutations: int = Field(2000, gt=0, description="Permutations du test d'égalité des distributions (D-035).")
 
 
 class PlaySection(StrictModel):

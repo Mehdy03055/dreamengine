@@ -241,6 +241,72 @@ def compare_samplers(env, val, w, game, cfg: Config, log=print) -> dict[str, Any
     }
 
 
+# --- le hasard du rêve (D-035) --------------------------------------------------------------
+
+
+def _regions(issues: np.ndarray, grille: tuple[int, int], decoupe: int = 4) -> np.ndarray:
+    """Regroupe les cases en decoupe x decoupe zones de l'écran (assez de tirages par zone pour comparer)."""
+    h, w = grille
+    r, c = issues // w, issues % w
+    return (r * decoupe // h) * decoupe + c * decoupe // w
+
+
+def distance_de_variation_totale(a: np.ndarray, b: np.ndarray, n: int) -> float:
+    pa, pb = np.bincount(a, minlength=n) / len(a), np.bincount(b, minlength=n) / len(b)
+    return float(0.5 * np.abs(pa - pb).sum())
+
+
+def test_de_permutation(a: np.ndarray, b: np.ndarray, n: int, permutations: int, seed: int = 0) -> tuple[float, float]:
+    """Écart entre deux échantillons et probabilité d'un écart au moins aussi grand si la distribution est la même."""
+    observe = distance_de_variation_totale(a, b, n)
+    rng, tous = np.random.default_rng(seed), np.concatenate([a, b])
+    plus_grands = 0
+    for _ in range(permutations):
+        melange = rng.permutation(tous)
+        plus_grands += distance_de_variation_totale(melange[: len(a)], melange[len(a) :], n) >= observe
+    return observe, (plus_grands + 1) / (permutations + 1)
+
+
+@torch.no_grad()
+def compare_hasard(env: DreamEnv, val: TransitionDataset, game: type[DreamGame], cfg: Config, log=print):
+    """Le rêve tire-t-il son hasard comme le vrai jeu ? Sur les mêmes contextes (juste après un point marqué),
+    compare où le vrai jeu et le rêve placent l'élément aléatoire (Snake : la nouvelle pomme)."""
+    if game.random_outcome_grid is None:
+        return None
+    d = cfg.drift
+    ids = val.trans_start[val.sample_episode] + val.sample_t
+    candidats = np.flatnonzero((val.rewards[ids] != 0) & ~val.terminated[ids])
+    if len(candidats) == 0:
+        return None
+    idx = np.random.default_rng(1).choice(candidats, size=min(d.random_events, len(candidats)), replace=False)
+    vrais, reves = [], []
+    torch.manual_seed(1)
+    for k in range(0, len(idx), 64):
+        lot = torch.utils.data.default_collate([val[int(i)] for i in idx[k : k + 64]])
+        ctx = to_unit(lot["obs"].to(env.device))
+        steps = env.event_steps or env.sampling_steps
+        gen = sample(env.denoiser, ctx, lot["actions"].to(env.device), env.ctx_noise, steps, env.churn)
+        reves += [game.random_outcome(img) for img in to_uint8(gen).permute(0, 2, 3, 1).cpu().numpy()]
+        vrais += [game.random_outcome(img) for img in lot["next_obs"].permute(0, 2, 3, 1).numpy()]
+    paires = [(v, r) for v, r in zip(vrais, reves, strict=True) if v is not None and r is not None]
+    if len(paires) < 20:
+        return None
+    vrai, reve = (np.array(x) for x in zip(*paires, strict=True))
+    grille = game.random_outcome_grid
+    ecart, p_valeur = test_de_permutation(_regions(vrai, grille), _regions(reve, grille), 16, d.permutations)
+    log(f"Hasard du rêve : {len(paires)} tirages, écart aux vrais tirages {ecart:.3f}, p = {p_valeur:.3f}")
+    n_cases = grille[0] * grille[1]
+    return {
+        "tirages": len(paires),
+        "illisibles": len(idx) - len(paires),
+        "ecart": ecart,
+        "p_valeur": p_valeur,
+        "grille": list(grille),
+        "vrai": np.bincount(vrai, minlength=n_cases).tolist(),
+        "reve": np.bincount(reve, minlength=n_cases).tolist(),
+    }
+
+
 # --- évaluation complète -------------------------------------------------------------------
 
 
@@ -313,11 +379,13 @@ def evaluate_drift(
     env.ctx_noise = meilleur
     torch.manual_seed(0)
     un_pas = one_step_metrics(env, val, d.one_step)
+    hasard = compare_hasard(env, val, game, cfg, log)
     synthese = {
         "ctx_noise": meilleur,
         "sampling_steps": choix["steps"],
         "event_steps": choix["event_steps"],
         "echantillonneur": echantillonneur,
+        "hasard": hasard,
         "horizon": horizon,
         "rollouts": len(w["frames"]),
         "un_pas": un_pas,

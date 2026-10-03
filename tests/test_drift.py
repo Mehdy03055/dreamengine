@@ -87,6 +87,7 @@ def test_commande_train_complete_avec_derive(run):
     assert [lg["steps"] for lg in synthese["echantillonneur"]["evenement"]] == [2, 3]
     assert json.loads((wm / "dream.json").read_text()).keys() == {"ctx_noise", "sampling_steps", "event_steps"}
     assert "Réglage de l'échantillonneur" in (wm / "drift.md").read_text()
+    assert "hasard" in synthese  # None si le mini-modèle ne dessine pas de pomme lisible
     assert synthese["reference_vraies_images"]["valide"] == 1.0
     assert "F1" in (wm / "drift.md").read_text()
     # Le rêve relit le niveau de bruit retenu.
@@ -98,3 +99,14 @@ def test_commande_train_complete_avec_derive(run):
         synthese["sampling_steps"],
         synthese["event_steps"],
     )
+
+
+def test_permutation_detecte_une_difference_de_distribution():
+    from dreamengine.eval.drift import test_de_permutation
+
+    rng = np.random.default_rng(0)
+    a, b = rng.integers(0, 16, 800), rng.integers(0, 16, 800)
+    biaise = np.where(rng.random(800) < 0.5, 0, rng.integers(0, 16, 800))  # la moitié des tirages en zone 0
+    assert test_de_permutation(a, b, 16, 300)[1] > 0.05
+    ecart, p = test_de_permutation(a, biaise, 16, 300)
+    assert p < 0.01 and ecart > 0.3

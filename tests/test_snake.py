@@ -145,3 +145,10 @@ def test_pomme_arrondie():
     obs = env.render()
     assert pixel(obs, (2, 2), 0, 0) == (0, 0, 0)  # coin
     assert pixel(obs, (2, 2), 0, 1) == POMME
+
+
+def test_lecture_de_la_case_de_la_pomme():
+    env = snake([(5, 5), (5, 4), (5, 3)], (0, 1), apple=(2, 9))
+    assert env.random_outcome(env.render()) == 2 * 16 + 9
+    env.apple = None
+    assert env.random_outcome(env.render()) is None

@@ -117,8 +117,8 @@ class Snake(DreamGame):
         return img
 
     @staticmethod
-    def frame_is_valid(img: np.ndarray) -> bool:
-        """Chaque case a une couleur franche ; une tête, une pomme, un corps d'un seul tenant relié à la tête."""
+    def _lire_cases(img: np.ndarray) -> np.ndarray | None:
+        """Classe de chaque case (0 fond, 1 tête, 2 pomme, 3 corps), lue au centre ; None si une case est ambiguë."""
         centres = img.reshape(GRID, CELL, GRID, CELL, 3)[:, 1:3, :, 1:3].astype(float).mean(axis=(1, 3))
         segment = CORPS_CLAIR - CORPS_SOMBRE
         t = np.clip(((centres - CORPS_SOMBRE) @ segment) / (segment @ segment), 0, 1)
@@ -131,8 +131,15 @@ class Snake(DreamGame):
             ]
         )
         if (distances.min(axis=0) > TOLERANCE_COULEUR).any():
+            return None
+        return distances.argmin(axis=0)
+
+    @staticmethod
+    def frame_is_valid(img: np.ndarray) -> bool:
+        """Chaque case a une couleur franche ; une tête, une pomme, un corps d'un seul tenant relié à la tête."""
+        classe = Snake._lire_cases(img)
+        if classe is None:
             return False
-        classe = distances.argmin(axis=0)
         tetes, pommes, corps = classe == 1, classe == 2, classe == 3
         if tetes.sum() != 1 or pommes.sum() != 1 or corps.sum() < 2:
             return False
@@ -145,6 +152,17 @@ class Snake(DreamGame):
                     vus.add(voisin)
                     pile.append(voisin)
         return len(vus) == int(serpent.sum())
+
+    random_outcome_grid = (GRID, GRID)
+
+    @staticmethod
+    def random_outcome(img: np.ndarray) -> int | None:
+        """Case de la pomme (r * 16 + c) ; None si l'image n'a pas exactement une pomme lisible."""
+        classe = Snake._lire_cases(img)
+        if classe is None or (classe == 2).sum() != 1:
+            return None
+        r, c = np.argwhere(classe == 2)[0]
+        return int(r) * GRID + int(c)
 
     def heuristic_action(self) -> int:
         """Plus court chemin (BFS) vers la pomme en évitant le corps ; sinon, le coup qui laisse le plus d'espace."""
