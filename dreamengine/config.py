@@ -147,6 +147,13 @@ class PlaySection(StrictModel):
     port: int = Field(8000, gt=0, lt=65536)
 
 
+class AgentSection(StrictModel):
+    """Agent acteur-critique entraîné uniquement dans le rêve (§6.6), valeurs de départ de DIAMOND."""
+
+    channels: list[int] = Field(default_factory=lambda: [32, 32, 64, 64], description="Encodeur, un niveau par /2.")
+    lstm: int = Field(512, gt=0)
+
+
 class Config(StrictModel):
     game: GameSection
     collect: CollectSection = Field(default_factory=CollectSection)
@@ -157,6 +164,7 @@ class Config(StrictModel):
     reward_end: RewardEndSection = Field(default_factory=RewardEndSection)
     drift: DriftSection = Field(default_factory=DriftSection)
     play: PlaySection = Field(default_factory=PlaySection)
+    agent: AgentSection = Field(default_factory=AgentSection)
 
 
 def load_config(path: Path) -> Config:
