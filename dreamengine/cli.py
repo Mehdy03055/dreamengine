@@ -266,7 +266,9 @@ def evaluate(
     Console().print(table)
     verdict = "oui" if res["verdict"]["ic_disjoints"] else "non"
     typer.echo(f"Critère : l'agent bat le hasard avec des intervalles disjoints : {verdict}.")
-    typer.echo(f"Résultats : {run / 'eval' / 'eval.json'}")
+    from dreamengine.eval.report import write_report
+
+    typer.echo(f"Rapport : {write_report(res, run)}")
 
 
 @app.command()

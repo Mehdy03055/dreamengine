@@ -205,6 +205,8 @@ def evaluate_agent(
     scores, longueurs = jouer_agent_dans_le_reve(agent, dream, premieres, graines, max_steps)
     res["agent_dans_le_reve"] = resume(scores, e.bootstrap, longueurs)
     log(f"agent dans le rêve : moyenne {np.mean(scores):+.2f} (mêmes départs)")
+    ecarts = np.array(scores) - np.array(res["politiques"]["agent"]["scores"])  # appariés : même graine
+    res["ecart_reve_reel"] = resume(ecarts, e.bootstrap)
 
     courbe = []
     for chemin in checkpoints_gardes(run_dir / "agent"):

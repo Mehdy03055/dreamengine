@@ -123,6 +123,17 @@ def test_evaluation_complete(run_evalue):
     sauve = json.loads((run / "eval" / "eval.json").read_text())
     assert sauve["verdict"].keys() == {"ic_disjoints", "bat_le_hasard"}
     assert "gif_images" not in sauve
+    ecart = res["ecart_reve_reel"]
+    attendu = np.mean(res["agent_dans_le_reve"]["scores"]) - np.mean(res["politiques"]["agent"]["scores"])
+    assert ecart["moyenne"] == pytest.approx(attendu)
+
+
+def test_phrases_de_l_ecart_reve_reel():
+    from dreamengine.eval.report import _phrase_ecart
+
+    assert "surestime" in _phrase_ecart({"ic_bas": 0.1, "ic_haut": 0.5})
+    assert "sous-estime" in _phrase_ecart({"ic_bas": -0.5, "ic_haut": -0.1})
+    assert "Aucun écart" in _phrase_ecart({"ic_bas": -0.1, "ic_haut": 0.1})
 
 
 def test_graines_d_evaluation_jamais_vues_a_la_collecte(run_evalue):
@@ -148,6 +159,11 @@ def test_commande_eval(petit_run, run_evalue, tmp_path):
     result = CliRunner().invoke(app, args)
     assert result.exit_code == 0, result.output
     assert "intervalles disjoints" in result.output and "agent dans le rêve" in result.output
+    rapport = (run / "report.md").read_text()
+    for morceau in ("Critère d'acceptation", "Rêve contre réalité", "eval/scores.png", "eval/courbe.png"):
+        assert morceau in rapport
+    for fichier in ("scores.png", "courbe.png", "agent.gif", "eval.json"):
+        assert (run / "eval" / fichier).exists(), fichier
 
 
 def test_commande_eval_sans_agent(tmp_path):
