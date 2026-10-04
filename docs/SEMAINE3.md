@@ -1,6 +1,6 @@
 # Semaine 3 : plan détaillé
 
-> **Statut : proposition, à valider par Mohamed avant tout code.**
+> **Statut : validé par Mohamed le 04/10/2026** (réponses aux questions A à C : D-036 à D-038).
 > Découle de [`PLAN.md`](PLAN.md) (étapes 3.1 à 3.8), du cahier des charges (§6.6, §6.7) et des décisions D-001 à D-035 de [`DECISIONS.md`](DECISIONS.md).
 
 **Critère d'acceptation (cahier des charges, §7) :** l'agent entraîné uniquement dans le rêve bat la politique aléatoire dans le vrai jeu, sur les 2 jeux (100 parties, intervalles de confiance à 95 % disjoints).

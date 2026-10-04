@@ -240,3 +240,22 @@ Demande de Mohamed. Faire réapparaître la pomme ne suffit pas : si le rêve la
 **Snake, rapport refait avec la mesure du hasard (D-035)** : toujours cohérent (98 % d'images valides au pas 200 ; 100 % au premier passage, l'écart vient du tirage des rollouts) ; réglage retenu : 3 passes, 20 après un événement, bruit de contexte 0,15 ; 40 images/s. Sur 1 009 nouvelles pommes, l'écart entre les répartitions du rêve et du vrai jeu vaut 0,074 (16 zones) avec p = 0,335 : **aucune préférence détectable du rêve dans le placement de la pomme**. Un agent entraîné dans le rêve ne pourra donc pas exploiter un biais de placement.
 
 **Semaine 2 terminée** : world models et modèles récompense/fin des deux jeux, dérive mesurée et cohérente sur 200 pas, `dream play` validé sur le MSI.
+
+---
+
+## Semaine 3 : agent dans le rêve, évaluation dans le vrai jeu
+
+Plan détaillé validé par Mohamed le 04/10/2026 (`docs/SEMAINE3.md`), avec les réponses suivantes à ses questions A à C.
+
+### D-036 : l'agent est évalué en tirant ses touches au sort
+
+L'agent est évalué comme il a appris : à chaque pas, il tire sa touche selon les probabilités de son acteur. Jouer toujours la touche la plus probable peut enfermer une politique apprise dans une boucle (un serpent qui tourne en rond) ; le score obtenu ainsi est donné à titre indicatif dans le rapport, sur les mêmes graines. Chaque partie a sa propre graine de tirage, pour que l'évaluation soit reproductible.
+
+### D-037 : pas de référence entraînée dans le vrai jeu en semaine 3
+
+La référence optionnelle (§6.7), le même agent entraîné dans le vrai jeu, demande une boucle d'apprentissage dans le vrai jeu et une nuit de calcul par jeu, sans rien apporter au critère d'acceptation. Elle est reportée en semaine 4, si le temps le permet.
+
+### D-038 : une nuit d'apprentissage par jeu
+
+Environ 25 000 mises à jour, chacune sur un lot de 32 trajectoires imaginées de 15 pas ; la valeur est confirmée par l'essai de 30 minutes sur le MSI. La courbe d'apprentissage mesurée après coup dans le vrai jeu, sur les checkpoints gardés, dira si c'était assez.
+
