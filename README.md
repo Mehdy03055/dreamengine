@@ -8,10 +8,10 @@ DreamEngine transforme un jeu 2D simple en un monde entièrement simulé par un 
 
 ## Statut
 
-Semaine 1 terminée : les deux jeux (Snake, Breakout), `dream human` et `dream record` fonctionnent, et 1 million de transitions par jeu ont été collectées. Le world model arrive en semaine 2.
+Semaine 2 terminée : les world models de Snake et de Breakout rêvent de façon cohérente sur 200 pas, à plus de 40 images/s, et Snake se joue dans le navigateur (`dream play`). Semaine 3 en cours : `dream agent` (apprentissage uniquement dans le rêve) et `dream eval` (évaluation dans le vrai jeu) sont prêts, les entraînements tournent sur le PC cible.
 
 - [`docs/CAHIER_DES_CHARGES.pdf`](docs/CAHIER_DES_CHARGES.pdf) : le cahier des charges (source de vérité)
-- [`docs/PLAN.md`](docs/PLAN.md) : le plan de réalisation ; [`docs/SEMAINE1.md`](docs/SEMAINE1.md) : le plan détaillé de la semaine en cours
+- [`docs/PLAN.md`](docs/PLAN.md) : le plan de réalisation ; [`docs/SEMAINE3.md`](docs/SEMAINE3.md) : le plan détaillé de la semaine en cours
 - [`docs/DECISIONS.md`](docs/DECISIONS.md) : chaque choix de conception, expliqué
 - [`docs/GUIDE_DREAMENGINE.pdf`](docs/GUIDE_DREAMENGINE.pdf) : guide pour comprendre le projet et ses concepts
 
@@ -19,7 +19,7 @@ Semaine 1 terminée : les deux jeux (Snake, Breakout), `dream human` et `dream r
   <img src="docs/gifs/snake.gif" width="256" alt="Snake joué par la politique heuristique">
   <img src="docs/gifs/breakout.gif" width="256" alt="Breakout joué par la politique heuristique">
 </p>
-<p align="center"><em>Les deux vrais jeux, joués par la politique heuristique de collecte. Le GIF du rêve arrive en semaine 2.</em></p>
+<p align="center"><em>Les deux vrais jeux, joués par la politique heuristique de collecte.</em></p>
 
 ## Démarrage rapide
 
@@ -29,10 +29,14 @@ Prérequis : Python 3.11+ et [uv](https://docs.astral.sh/uv/). Sous Windows, tra
 uv sync                                               # installe tout
 uv run dream human --game snake                       # jouer au clavier (flèches, R, Échap)
 uv run dream record --game snake --transitions 50000  # collecter des épisodes dans runs/snake/data/
+uv run dream train --game snake                       # world model, modèle récompense/fin, mesure de la dérive
+uv run dream play --game snake                        # jouer dans le rêve, dans le navigateur
+uv run dream agent --game snake                       # entraîner un agent uniquement dans le rêve
+uv run dream eval --game snake                        # l'évaluer dans le vrai jeu : runs/snake/report.md
 uv run pytest                                         # lancer les tests
 ```
 
-## Commandes prévues
+## Commandes
 
 | Commande | Rôle |
 |---|---|
@@ -42,7 +46,7 @@ uv run pytest                                         # lancer les tests
 | `dream play --game snake` | Jouer dans le navigateur, chaque image étant générée par le réseau |
 | `dream agent --game snake` | Entraîner un agent uniquement dans le rêve |
 | `dream eval --game snake` | Évaluer l'agent dans le vrai jeu et générer un rapport |
-| `dream compare --game snake` | Rêve et vrai jeu côte à côte avec les mêmes actions |
+| `dream compare --game snake` | Rêve et vrai jeu côte à côte avec les mêmes actions (semaine 4) |
 
 ## Stack
 
