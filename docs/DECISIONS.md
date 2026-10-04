@@ -279,3 +279,17 @@ Premier essai sur le MSI (04/10/2026) : 0,22 mise à jour par seconde au lieu d'
 ### D-043 : bonus d'entropie de 0,01 au lieu de 0,001, et une nuit fixée en heures
 
 Premier essai sur le MSI (04/10/2026) avec la valeur de DIAMOND (0,001) : l'entropie de la politique passe de 1,5 (presque le hasard, ln 5 = 1,61) à 0,01 en 300 mises à jour. L'agent a appris à ne plus mourir (fins de partie dans 14 % des trajectoires au lieu de 69 %), puis s'est figé : il ne tente plus rien de nouveau, et les points imaginés stagnent vers 0. Dans Snake, la mort (−1) arrive vite et souvent ; elle pousse la politique à se figer bien avant qu'elle ait découvert les pommes, ce qui n'arrive pas sur Atari, où DIAMOND écrête les récompenses et où les parties finissent rarement. Le poids du bonus passe à 0,01, la valeur courante des méthodes acteur-critique (A2C) ; le cahier des charges présente ces valeurs comme un point de départ (§6.6). Une expérience de contrôle sur le vrai jeu, faite sur le processeur, n'a pas reproduit l'effondrement en 250 mises à jour : trop lente ici pour trancher, elle a été arrêtée. Le critère reste le même : l'entropie doit rester nettement au-dessus de 0 pendant les premiers milliers de mises à jour, sinon le poids passe à 0,03. Enfin, même avec D-042, 25 000 mises à jour ne tiennent pas en une nuit : l'apprentissage est lancé pour une durée fixe (`--hours 9`), et la courbe d'apprentissage réelle dira si c'était assez (D-038).
+
+### Bilan de l'agent de Snake (04/10/2026)
+
+Une nuit sur le MSI : 16 554 mises à jour en 9 h (0,5 à 0,7 mise à jour par seconde), bonus d'entropie 0,01 (D-043), rêve à 3 passes, 20 après un événement. Évaluation `dream eval` sur 100 parties à graines fixes :
+
+| Politique | Moyenne | Écart-type | IC 95 % |
+|---|---|---|---|
+| Aléatoire | −0,94 | 0,24 | [−0,98 ; −0,89] |
+| Heuristique | +49,33 | 14,20 | [+46,54 ; +52,02] |
+| Agent du rêve | −0,11 | 0,98 | [−0,30 ; +0,09] |
+| Agent, touche préférée (indicatif) | +0,11 | 0,37 | [+0,05 ; +0,19] |
+| Agent, dans le rêve (mêmes départs) | +0,26 | 1,36 | [+0,01 ; +0,54] |
+
+**Critère de la semaine 3 atteint pour Snake** : les intervalles de l'agent et du hasard sont disjoints. Mais l'agent est faible : il a surtout appris à ne pas mourir, et mange en moyenne moins d'une pomme par partie, très loin de l'heuristique. Trois constats pour la suite. (1) L'apprentissage est instable : les points imaginés montent jusqu'à +0,69 par trajectoire, puis retombent vers 0 en une centaine de mises à jour, deux fois au moins, dont une juste avant la fin de la nuit ; la courbe réelle (20 parties par checkpoint, de −0,85 à 0,00) est trop bruitée pour le confirmer ou l'infirmer. (2) Le rêve surestime légèrement l'agent (+0,26 contre −0,11 sur les mêmes départs) : piste pour l'analyse des exploits du rêve en semaine 4. (3) En jouant toujours sa touche préférée, l'agent meurt rarement mais ne mange presque pas, signe d'une stratégie de survie en boucle.
