@@ -1,5 +1,5 @@
 import jeu_factice  # noqa: F401  (enregistre le jeu « factice » avant la collecte des tests)
-import pytest  # noqa: E402
+import pytest
 
 CONFIG_PETITE = (
     "game: {name: snake}\n"

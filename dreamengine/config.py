@@ -152,6 +152,20 @@ class AgentSection(StrictModel):
 
     channels: list[int] = Field(default_factory=lambda: [32, 32, 64, 64], description="Encodeur, un niveau par /2.")
     lstm: int = Field(512, gt=0)
+    batch_size: int = Field(32, gt=0, description="Trajectoires imaginées par mise à jour.")
+    horizon: int = Field(15, gt=0, description="Pas imaginés par trajectoire (H, §6.6).")
+    gamma: float = Field(0.985, gt=0, le=1)
+    td_lambda: float = Field(0.95, ge=0, le=1, description="λ des λ-returns.")
+    entropy: float = Field(1e-3, ge=0, description="Poids du bonus d'entropie.")
+    lr: float = Field(1e-4, gt=0)
+    weight_decay: float = Field(0.0, ge=0)
+    max_grad_norm: float = Field(100.0, gt=0)
+    steps: int = Field(25_000, gt=0, description="Mises à jour visées (D-038, reprise possible).")
+    ckpt_every: int = Field(1000, gt=0)
+    keep_every: int = Field(2500, gt=0, description="Checkpoints gardés pour la courbe d'apprentissage réelle.")
+    log_every: int = Field(50, gt=0)
+    compile: bool = Field(True, description="torch.compile du world model sur CUDA.")
+    seed: int = 0
 
 
 class Config(StrictModel):

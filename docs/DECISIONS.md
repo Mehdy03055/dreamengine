@@ -259,3 +259,11 @@ La référence optionnelle (§6.7), le même agent entraîné dans le vrai jeu, 
 
 Environ 25 000 mises à jour, chacune sur un lot de 32 trajectoires imaginées de 15 pas ; la valeur est confirmée par l'essai de 30 minutes sur le MSI. La courbe d'apprentissage mesurée après coup dans le vrai jeu, sur les checkpoints gardés, dira si c'était assez.
 
+
+### D-039 : ce que l'agent reprend de DIAMOND
+
+Encodeur de 4 niveaux (32, 32, 64, 64 canaux, un bloc résiduel puis une réduction de moitié par niveau), mémoire LSTM de 512, têtes acteur et critique initialisées à zéro ; AdamW (lr 1e-4, sans weight decay), écrêtage des gradients à 100 ; perte du critique en erreur quadratique sur les λ-returns, avantage calculé sans gradient. L'agent ne voit que les images, pas les touches passées. La mémoire est mise en route sur les 3 premières images du contexte, la 4e est la première qu'il voit pour décider. Les récompenses prédites sont déjà dans {−1, 0, +1} : l'écrêtage par le signe de DIAMOND n'a rien à faire.
+
+### D-040 : une partie finie dans le rêve est masquée, pas relancée
+
+DIAMOND relance aussitôt une partie finie dans l'imagination, à partir d'un nouveau contexte réel. Ici, les pas qui suivent une fin prédite sont exclus des pertes et des statistiques : c'est plus simple et sans biais, pour un coût faible (des images générées pour rien) tant que peu de trajectoires finissent en 15 pas. La part de trajectoires finies est suivie dans TensorBoard ; si elle dépassait la moitié, la relance deviendrait rentable.

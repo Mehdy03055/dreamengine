@@ -200,9 +200,35 @@ def play(
 
 
 @app.command()
-def agent(game: str = GameOption) -> None:
-    """Entraîner un agent uniquement dans le rêve."""
-    _pas_encore(3)
+def agent(
+    game: str = GameOption,
+    config: Path | None = ConfigOption,
+    runs_dir: Path = RunsOption,
+    steps: int | None = typer.Option(None, min=1, help="Mises à jour visées (défaut : valeur de la config)."),
+    hours: float | None = typer.Option(None, min=0, help="Arrêter proprement après cette durée (en heures)."),
+    restart: bool = typer.Option(False, help="Repartir de zéro au lieu de reprendre le dernier checkpoint."),
+    device: str | None = typer.Option(None, help="cuda, mps ou cpu (défaut : le meilleur disponible)."),
+) -> None:
+    """Entraîner un agent uniquement dans le rêve : le vrai jeu n'est jamais utilisé.
+
+    Il faut d'abord `dream train`. L'agent part de vraies images tirées des données, puis joue de
+    courtes parties dans le rêve. Reprend automatiquement au dernier checkpoint. Suivi en direct :
+    tensorboard --logdir runs/<jeu>/agent
+    """
+    from dreamengine.agent.train import train_agent
+    from dreamengine.data.dataset import build_cache
+    from dreamengine.data.storage import EpisodeIndex
+    from dreamengine.device import pick_device
+
+    cfg, env = _charger(game, config)
+    run = runs_dir / game
+    for etape in ("world_model", "reward_end"):
+        if not (run / etape / "checkpoint.pt").exists():
+            raise typer.BadParameter(f"pas de {etape} dans {run} : lancer d'abord dream train --game {game}")
+    cache = build_cache(EpisodeIndex.load(run / "data", game))
+    dev = pick_device(device)
+    r = train_agent(cfg, env.action_space.n, cache, run, dev, steps=steps, hours=hours, restart=restart, log=typer.echo)
+    typer.echo(f"Agent : {r['step']:,} mises à jour ({r['stopped']}). Checkpoint : {run / 'agent'}")
 
 
 @app.command(name="eval")
