@@ -119,6 +119,11 @@ def test_evaluation_complete(run_evalue):
         assert r["parties"] == 4 and r["ic_bas"] <= r["moyenne"] <= r["ic_haut"]
     assert res["agent_dans_le_reve"]["longueur_moyenne"] <= 5
     assert [p["maj"] for p in res["courbe"]] == [1, 2]  # le dernier checkpoint est aussi le 2e gardé
+    # Mémoire choisie sur le score dans le rêve (D-044), et le rêve retenu est celui de cette mémoire.
+    reves = res["reve_par_memoire"]
+    assert set(reves) == {"0", "16"}
+    assert res["memoire"] == max((0, 16), key=lambda m: reves[str(m)]["moyenne"])
+    assert res["agent_dans_le_reve"] == reves[str(res["memoire"])]
     assert res["gif_images"].shape[1:] == (64, 64, 3)
     sauve = json.loads((run / "eval" / "eval.json").read_text())
     assert sauve["verdict"].keys() == {"ic_disjoints", "bat_le_hasard"}
@@ -160,7 +165,7 @@ def test_commande_eval(petit_run, run_evalue, tmp_path):
     assert result.exit_code == 0, result.output
     assert "intervalles disjoints" in result.output and "agent dans le rêve" in result.output
     rapport = (run / "report.md").read_text()
-    for morceau in ("Critère d'acceptation", "Rêve contre réalité", "eval/scores.png", "eval/courbe.png"):
+    for morceau in ("Critère d'acceptation", "Rêve contre réalité", "Mémoire de l'agent", "eval/courbe.png"):
         assert morceau in rapport
     for fichier in ("scores.png", "courbe.png", "agent.gif", "eval.json"):
         assert (run / "eval" / fichier).exists(), fichier

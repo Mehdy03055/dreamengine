@@ -70,3 +70,41 @@ class ActorCritic(nn.Module):
 
 def build_actor_critic(cfg, num_actions: int) -> ActorCritic:
     return ActorCritic(num_actions, list(cfg.agent.channels), cfg.agent.lstm)
+
+
+class Joueur:
+    """L'agent en train de jouer des parties entières (vrai jeu ou rêve), avec l'une de deux mémoires (D-044).
+
+    - `memoire = 0` : mémoire continue, le LSTM garde tout depuis le début de la partie.
+    - `memoire = k` : mémoire glissante ; à chaque pas, la mémoire repart de zéro et relit les k dernières
+      images. L'agent n'a appris qu'avec 4 à 18 images en mémoire (3 de mise en route, puis 15 pas) :
+      une partie de plusieurs centaines de pas le sort de ce qu'il connaît, pas la mémoire glissante.
+
+    Dans les deux cas, la partie commence comme à l'entraînement : la première image est répétée pour
+    former le contexte (D-015) et sert à mettre la mémoire en route.
+    """
+
+    def __init__(self, agent: ActorCritic, memoire: int = 0) -> None:
+        if memoire and memoire < 4:
+            raise ValueError("la mémoire glissante doit compter au moins 4 images (contexte de départ)")
+        self.agent, self.memoire = agent, memoire
+
+    @torch.no_grad()
+    def debut(self, premiere: torch.Tensor) -> None:
+        """premiere (B, 3, H, W) dans [-1, 1] : la première image de chaque partie."""
+        contexte = premiere[:, None].expand(-1, 3, -1, -1, -1)
+        if self.memoire:
+            self.fenetre = contexte.clone()  # les images d'avant l'image courante
+        else:
+            self.state = self.agent.burn_in(contexte)
+
+    @torch.no_grad()
+    def logits(self, obs: torch.Tensor) -> torch.Tensor:
+        """obs (B, 3, H, W) : l'image courante ; renvoie les logits de l'acteur (B, A)."""
+        if not self.memoire:
+            logits, _, self.state = self.agent(obs, self.state)
+            return logits
+        sequence = torch.cat([self.fenetre, obs[:, None]], dim=1)[:, -self.memoire :]
+        logits, *_ = self.agent(sequence[:, -1], self.agent.burn_in(sequence[:, :-1]))
+        self.fenetre = sequence[:, -(self.memoire - 1) :]
+        return logits

@@ -19,7 +19,7 @@ from typing import Any
 import numpy as np
 import torch
 
-from dreamengine.agent.actor_critic import ActorCritic
+from dreamengine.agent.actor_critic import ActorCritic, Joueur
 from dreamengine.agent.train import GARDES, load_agent
 from dreamengine.config import Config
 from dreamengine.data.storage import EpisodeIndex
@@ -105,20 +105,21 @@ def jouer_agent(
     device: torch.device,
     greedy: bool = False,
     gif_steps: int = 0,
+    memoire: int = 0,
 ) -> tuple[list, list, np.ndarray | None]:
     """L'agent joue une partie par graine, toutes en parallèle ; renvoie scores, longueurs et les images
-    des `gif_steps` premiers pas de la première partie."""
+    des `gif_steps` premiers pas de la première partie. `memoire` : voir `Joueur` (D-044)."""
     envs = [make_env() for _ in graines]
     obs = np.stack([env.reset(seed=g)[0] for env, g in zip(envs, graines, strict=True)])
     rngs = [np.random.default_rng([g, 2]) for g in graines]
-    state = agent.initial_state(len(graines), device)
+    joueur = Joueur(agent, memoire)
+    joueur.debut(to_unit(torch.from_numpy(obs).to(device).permute(0, 3, 1, 2)))
     scores, longueurs = np.zeros(len(graines)), np.zeros(len(graines), dtype=int)
     actives = np.ones(len(graines), dtype=bool)
     images = [obs[0].copy()] if gif_steps else []
     while actives.any():
         x = to_unit(torch.from_numpy(obs).to(device).permute(0, 3, 1, 2))
-        logits, _, state = agent(x, state)
-        actions = _choisir(logits, rngs, greedy)
+        actions = _choisir(joueur.logits(x), rngs, greedy)
         for i in np.flatnonzero(actives):
             obs[i], r, term, trunc, _ = envs[i].step(int(actions[i]))
             scores[i] += r
@@ -131,7 +132,7 @@ def jouer_agent(
 
 @torch.no_grad()
 def jouer_agent_dans_le_reve(
-    agent: ActorCritic, dream, premieres_images: np.ndarray, graines: list[int], max_steps: int
+    agent: ActorCritic, dream, premieres_images: np.ndarray, graines: list[int], max_steps: int, memoire: int = 0
 ) -> tuple[list, list]:
     """L'agent joue dans le rêve depuis les premières images des vraies parties.
 
@@ -140,14 +141,15 @@ def jouer_agent_dans_le_reve(
     """
     n = len(graines)
     dream.reset(np.repeat(premieres_images[:, None], 4, axis=1), np.zeros((n, 3), dtype=np.int64))
-    state = agent.burn_in(dream.ctx[:, :-1])
+    joueur = Joueur(agent, memoire)
+    joueur.debut(dream.ctx[:, -1])
     obs = dream.ctx[:, -1]
     rngs = [np.random.default_rng([g, 2]) for g in graines]
     scores, longueurs = np.zeros(n), np.zeros(n, dtype=int)
     actives = np.ones(n, dtype=bool)
     for _ in range(max_steps):
-        logits, _, state = agent(obs, state)
-        image, recompense, fin = dream.step(_choisir(logits, rngs, greedy=False), actifs=actives.copy())
+        actions = _choisir(joueur.logits(obs), rngs, greedy=False)
+        image, recompense, fin = dream.step(actions, actifs=actives.copy())
         scores += recompense.cpu().numpy() * actives
         longueurs += actives
         actives &= ~fin.cpu().numpy()
@@ -155,6 +157,10 @@ def jouer_agent_dans_le_reve(
             break
         obs = to_unit(image.permute(0, 3, 1, 2))
     return scores.tolist(), longueurs.tolist()
+
+
+def _nom_memoire(m: int) -> str:
+    return "continue" if m == 0 else f"glissante de {m} images"
 
 
 def checkpoints_gardes(agent_dir: Path) -> list[Path]:
@@ -188,32 +194,39 @@ def evaluate_agent(
 
     agent, step = load_agent(run_dir / "agent" / CHECKPOINT, device)
     res["agent_maj"] = step
-    scores, longueurs, images = jouer_agent(agent, make_env, graines, device, gif_steps=e.gif_steps)
-    res["politiques"]["agent"] = resume(scores, e.bootstrap, longueurs)
-    res["gif_images"] = images
-    log(f"agent ({step:,} mises à jour) : moyenne {np.mean(scores):+.2f} sur {len(scores)} parties")
-    scores, longueurs, _ = jouer_agent(agent, make_env, graines, device, greedy=True)
-    res["agent_touche_preferee"] = resume(scores, e.bootstrap, longueurs)
-    log(f"agent, touche préférée (indicatif) : moyenne {np.mean(scores):+.2f}")
-
     if dream is None:
         from dreamengine.world_model.dream import DreamEnv
 
         dream = DreamEnv.from_run(run_dir, device, compile=cfg.agent.compile)
     premieres = np.stack([make_env().reset(seed=g)[0] for g in graines])
     max_steps = e.dream_max_steps or make_env().params.max_steps
-    scores, longueurs = jouer_agent_dans_le_reve(agent, dream, premieres, graines, max_steps)
-    res["agent_dans_le_reve"] = resume(scores, e.bootstrap, longueurs)
-    log(f"agent dans le rêve : moyenne {np.mean(scores):+.2f} (mêmes départs)")
-    ecarts = np.array(scores) - np.array(res["politiques"]["agent"]["scores"])  # appariés : même graine
-    res["ecart_reve_reel"] = resume(ecarts, e.bootstrap)
+    # Mémoire de l'agent choisie sur son score dans le rêve, jamais dans le vrai jeu (D-044).
+    reve_par_memoire = {}
+    for m in e.memories:
+        scores, longueurs = jouer_agent_dans_le_reve(agent, dream, premieres, graines, max_steps, memoire=m)
+        reve_par_memoire[m] = resume(scores, e.bootstrap, longueurs)
+        log(f"agent dans le rêve, mémoire {_nom_memoire(m)} : moyenne {np.mean(scores):+.2f} (mêmes départs)")
+    memoire = max(reve_par_memoire, key=lambda m: reve_par_memoire[m]["moyenne"])
+    res["memoire"], res["reve_par_memoire"] = memoire, {str(m): r for m, r in reve_par_memoire.items()}
+    res["agent_dans_le_reve"] = reve_par_memoire[memoire]
+    log(f"mémoire retenue : {_nom_memoire(memoire)}")
+
+    scores, longueurs, images = jouer_agent(agent, make_env, graines, device, gif_steps=e.gif_steps, memoire=memoire)
+    res["politiques"]["agent"] = resume(scores, e.bootstrap, longueurs)
+    res["gif_images"] = images
+    log(f"agent ({step:,} mises à jour) : moyenne {np.mean(scores):+.2f} sur {len(scores)} parties")
+    scores, longueurs, _ = jouer_agent(agent, make_env, graines, device, greedy=True, memoire=memoire)
+    res["agent_touche_preferee"] = resume(scores, e.bootstrap, longueurs)
+    log(f"agent, touche préférée (indicatif) : moyenne {np.mean(scores):+.2f}")
+    ecarts = np.array(res["agent_dans_le_reve"]["scores"]) - np.array(res["politiques"]["agent"]["scores"])
+    res["ecart_reve_reel"] = resume(ecarts, e.bootstrap)  # appariés : même graine
 
     courbe = []
     for chemin in checkpoints_gardes(run_dir / "agent"):
         a, s = load_agent(chemin, device)
         if courbe and courbe[-1]["maj"] == s:
             continue
-        sc, _, _ = jouer_agent(a, make_env, graines[: e.curve_episodes], device)
+        sc, _, _ = jouer_agent(a, make_env, graines[: e.curve_episodes], device, memoire=memoire)
         courbe.append({"maj": s} | {k: v for k, v in resume(sc, e.bootstrap).items() if k != "scores"})
         log(f"courbe : {s:,} mises à jour, moyenne {np.mean(sc):+.2f} sur {len(sc)} parties")
     res["courbe"] = courbe

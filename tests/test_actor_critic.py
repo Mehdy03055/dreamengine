@@ -57,3 +57,34 @@ def test_pas_a_pas_identique_a_d_un_coup():
 
 def test_le_nombre_de_touches_vient_du_jeu():
     assert agent(num_actions=3)(images(1), agent(3).initial_state(1, torch.device("cpu")))[0].shape == (1, 3)
+
+
+def test_memoire_glissante_assez_longue_identique_a_la_memoire_continue():
+    from dreamengine.agent.actor_critic import Joueur
+
+    ac = agent()
+    torch.nn.init.normal_(ac.actor.weight)
+    obs = images(2, 8)
+    continu, glissant, court = Joueur(ac, 0), Joueur(ac, 100), Joueur(ac, 4)
+    for j in (continu, glissant, court):
+        j.debut(obs[:, 0])
+    differe = False
+    for t in range(8):
+        a, b, c = continu.logits(obs[:, t]), glissant.logits(obs[:, t]), court.logits(obs[:, t])
+        assert torch.allclose(a, b, atol=1e-5), t  # fenêtre jamais tronquée : même calcul
+        differe |= not torch.allclose(a, c, atol=1e-5)
+    assert differe  # fenêtre de 4 images : la mémoire oublie le début de la partie
+    assert court.fenetre.shape[1] == 3
+
+
+def test_debut_de_partie_comme_a_l_entrainement():
+    from dreamengine.agent.actor_critic import Joueur
+
+    ac = agent()
+    torch.nn.init.normal_(ac.actor.weight)
+    obs = images(2, 1)[:, 0]
+    attendu = ac(obs, ac.burn_in(obs[:, None].expand(-1, 3, -1, -1, -1)))[0]  # contexte : 1re image répétée
+    for m in (0, 4, 16):
+        j = Joueur(ac, m)
+        j.debut(obs)
+        assert torch.allclose(j.logits(obs), attendu, atol=1e-5), m

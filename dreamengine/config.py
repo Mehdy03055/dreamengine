@@ -177,6 +177,10 @@ class EvalSection(StrictModel):
     curve_episodes: int = Field(20, gt=0, description="Parties par checkpoint gardé (courbe d'apprentissage).")
     dream_max_steps: int | None = Field(None, gt=0, description="Pas maximum d'une partie rêvée (défaut : du jeu).")
     gif_steps: int = Field(300, gt=0, description="Images du GIF d'une partie de l'agent.")
+    memories: list[int] = Field(
+        default_factory=lambda: [0, 16],
+        description="Mémoires de l'agent comparées dans le rêve : 0 continue, k glissante de k images (D-044).",
+    )
 
 
 class Config(StrictModel):

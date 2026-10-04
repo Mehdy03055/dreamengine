@@ -13,6 +13,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
 from dreamengine.eval.drift_report import FOND, GRILLE, SERIES, TEXTE, TEXTE_2  # noqa: E402
+from dreamengine.eval.real_env_eval import _nom_memoire  # noqa: E402
 from dreamengine.human import save_gif  # noqa: E402
 
 NOMS = {"aleatoire": "aléatoire", "heuristique": "heuristique (scriptée)", "agent": "agent du rêve"}
@@ -128,6 +129,19 @@ def write_report(res: dict[str, Any], run_dir: Path) -> Path:
         "",
         "![Scores](eval/scores.png)",
         "",
+        "## Mémoire de l'agent (D-044)",
+        "",
+        "L'agent n'a appris qu'avec 4 à 18 images en mémoire. Pour jouer des parties entières, deux mémoires "
+        "sont comparées **dans le rêve**, sur les mêmes départs : la mémoire retenue est celle qui y marque le "
+        "plus. Le vrai jeu n'intervient pas dans ce choix.",
+        "",
+        "| Mémoire | Score dans le rêve | IC 95 % |",
+        "|---|---|---|",
+        *[
+            f"| {_nom_memoire(int(m))}{_retenue(int(m) == res['memoire'])} | {r['moyenne']:+.2f} | {_ic(r)} |"
+            for m, r in res["reve_par_memoire"].items()
+        ],
+        "",
         "## Rêve contre réalité",
         "",
         f"Le même agent rejoue les mêmes {n} parties dans le rêve, depuis les mêmes premières images (D-041). "
@@ -158,6 +172,10 @@ def write_report(res: dict[str, Any], run_dir: Path) -> Path:
     chemin = run_dir / "report.md"
     chemin.write_text("\n".join(lignes), encoding="utf-8")
     return chemin
+
+
+def _retenue(oui: bool) -> str:
+    return " (retenue)" if oui else ""
 
 
 def _phrase_ecart(ecart: dict[str, Any]) -> str:
