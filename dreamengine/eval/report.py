@@ -104,7 +104,8 @@ def write_report(res: dict[str, Any], run_dir: Path) -> Path:
     lignes = [
         f"# Évaluation de l'agent : {res['jeu']}",
         "",
-        f"L'agent a appris **uniquement dans le rêve** ({res['agent_maj']:,} mises à jour ; rêve à "
+        f"L'agent a appris **uniquement dans le rêve** ; l'agent évalué est "
+        f"{_source(res.get('agent_source', 'dernier'))}, à {res['agent_maj']:,} mises à jour (rêve à "
         f"{reve.get('sampling_steps', '?')} passes, {reve.get('event_steps', '?')} après un événement, "
         f"bruit de contexte {reve.get('ctx_noise', '?')}). Il est jugé ici dans le vrai jeu, sur {n} parties "
         f"à graines fixes (graines {res['graines'][0]} à {res['graines'][1]}, jamais vues à la collecte, D-041), "
@@ -172,6 +173,10 @@ def write_report(res: dict[str, Any], run_dir: Path) -> Path:
     chemin = run_dir / "report.md"
     chemin.write_text("\n".join(lignes), encoding="utf-8")
     return chemin
+
+
+def _source(source: str) -> str:
+    return "le meilleur selon les points imaginés (D-045)" if source == "meilleur" else "le dernier"
 
 
 def _retenue(oui: bool) -> str:

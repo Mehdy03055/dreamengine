@@ -8,8 +8,10 @@ renforce les touches qui ont fait mieux que prévu par le critique (l'avantage) 
 
 from __future__ import annotations
 
+import copy
 import json
 import time
+from collections import deque
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -19,11 +21,12 @@ import torch
 from torch.utils.tensorboard import SummaryWriter
 
 from dreamengine.agent.actor_critic import ActorCritic, build_actor_critic
-from dreamengine.agent.imagination import Contextes, Trajectoires, imaginer
+from dreamengine.agent.imagination import Contextes, Trajectoires, imaginer, rejouer_valeurs
 from dreamengine.config import AgentSection, Config
 from dreamengine.world_model.train import CHECKPOINT, _save_atomic
 
 GARDES = "checkpoints"  # sous-dossier des checkpoints gardés (un tous les `keep_every`)
+MEILLEUR = "best.pt"  # meilleur agent selon les points imaginés (D-045)
 
 
 def lambda_returns(
@@ -42,9 +45,14 @@ def lambda_returns(
     return torch.stack(sortie[::-1], dim=1)
 
 
-def agent_loss(traj: Trajectoires, a: AgentSection) -> tuple[torch.Tensor, dict[str, float]]:
+def agent_loss(
+    traj: Trajectoires, a: AgentSection, valeurs_cible: torch.Tensor | None = None
+) -> tuple[torch.Tensor, dict[str, float]]:
+    """Pertes de l'acteur et du critique. `valeurs_cible` (B, H + 1) : valeurs du critique de référence,
+    qui estiment la suite dans les λ-returns (D-045) ; à défaut, celles du critique lui-même."""
     valeurs = traj.valeurs.detach()
-    cible = lambda_returns(traj.recompenses, traj.fins, valeurs, a.gamma, a.td_lambda)
+    suite = valeurs if valeurs_cible is None else valeurs_cible
+    cible = lambda_returns(traj.recompenses, traj.fins, suite, a.gamma, a.td_lambda)
     m = traj.masque.float()
     n = m.sum().clamp(min=1)
     avantage = cible - valeurs[:, :-1]
@@ -60,6 +68,13 @@ def agent_loss(traj: Trajectoires, a: AgentSection) -> tuple[torch.Tensor, dict[
         "fins_par_trajectoire": traj.fins.any(1).float().mean().item(),
     }
     return perte_acteur + perte_entropie + perte_critique, stats
+
+
+@torch.no_grad()
+def _suivre(reference: ActorCritic, agent: ActorCritic, garde: float) -> None:
+    """Le critique de référence rattrape lentement l'agent : il garde `garde` de lui-même à chaque mise à jour."""
+    for pr, p in zip(reference.parameters(), agent.parameters(), strict=True):
+        pr.lerp_(p, 1 - garde)
 
 
 def load_agent(path: Path, device: torch.device) -> tuple[ActorCritic, int]:
@@ -100,14 +115,20 @@ def train_agent(
     torch.manual_seed(a.seed)
     agent = build_actor_critic(cfg, num_actions).to(device)
     opt = torch.optim.AdamW(agent.parameters(), lr=a.lr, weight_decay=a.weight_decay, eps=1e-8)
+    reference = copy.deepcopy(agent).requires_grad_(False).eval()  # critique de référence (D-045)
+    points_recents: deque[float] = deque(maxlen=a.best_window)
+    meilleur = {"step": None, "points": -float("inf")}
     step = 0
-    if restart:  # les checkpoints gardés d'un ancien apprentissage fausseraient la courbe d'apprentissage
-        for ancien in (out_dir / GARDES).glob("agent_*.pt"):
-            ancien.unlink()
+    if restart:  # les checkpoints d'un ancien apprentissage fausseraient la courbe et le meilleur agent
+        for ancien in [*(out_dir / GARDES).glob("agent_*.pt"), out_dir / MEILLEUR]:
+            ancien.unlink(missing_ok=True)
     if ckpt_path.exists() and not restart:
         ckpt = torch.load(ckpt_path, map_location=device, weights_only=False)
         agent.load_state_dict(ckpt["model"])
         opt.load_state_dict(ckpt["opt"])
+        reference.load_state_dict(ckpt.get("reference", ckpt["model"]))
+        points_recents.extend(ckpt.get("points_recents", []))
+        meilleur = ckpt.get("meilleur", meilleur)
         step = ckpt["step"]
         log(f"Agent : reprise à la mise à jour {step:,}.")
     if step >= target_steps:
@@ -116,7 +137,10 @@ def train_agent(
 
     def etat(complet: bool) -> dict[str, Any]:
         e = {"step": step, "model": agent.state_dict(), "config": cfg.model_dump(), "num_actions": num_actions}
-        return e | {"opt": opt.state_dict()} if complet else e
+        if not complet:
+            return e
+        suivi = {"points_recents": list(points_recents), "meilleur": meilleur}
+        return e | {"opt": opt.state_dict(), "reference": reference.state_dict()} | suivi
 
     contextes = Contextes(cache, a.seed)
     writer = SummaryWriter(out_dir / "tensorboard")
@@ -141,14 +165,21 @@ def train_agent(
             torch.manual_seed(a.seed * 1_000_003 + step)  # actions et bruit du rêve : reproductibles à la reprise
             frames, actions, _ = contextes.tirer(a.batch_size, step)
             traj = imaginer(agent, dream, frames, actions, a.horizon)
-            perte, stats = agent_loss(traj, a)
+            valeurs_cible = rejouer_valeurs(reference, traj) if a.critic_ema > 0 else None
+            perte, stats = agent_loss(traj, a, valeurs_cible)
             opt.zero_grad(set_to_none=True)
             perte.backward()
             stats["norme_gradient"] = torch.nn.utils.clip_grad_norm_(agent.parameters(), a.max_grad_norm).item()
             opt.step()
+            _suivre(reference, agent, a.critic_ema)
             step += 1
             for k, v in stats.items():
                 cumul.setdefault(k, []).append(v)
+            points_recents.append(stats["points_par_trajectoire"])
+            moyenne_recente = float(np.mean(points_recents))
+            if len(points_recents) == a.best_window and moyenne_recente > meilleur["points"]:
+                meilleur = {"step": step, "points": moyenne_recente}
+                _save_atomic(etat(complet=False), out_dir / MEILLEUR)
 
             if step % a.log_every == 0 or step == target_steps:
                 vitesse = (step - debut_step) / (time.time() - debut)
@@ -160,7 +191,7 @@ def train_agent(
                 log(
                     f"agent : {step:,}/{target_steps:,}  points imaginés {moyennes['points_par_trajectoire']:+.3f}  "
                     f"fins {moyennes['fins_par_trajectoire']:.0%}  entropie {moyennes['entropie']:.3f}  "
-                    f"{vitesse:.2f} maj/s  reste ~{reste:.1f} h"
+                    f"valeur {moyennes['valeur']:.2f}  {vitesse:.2f} maj/s  reste ~{reste:.1f} h"
                 )
                 cumul = {}
             if step % a.ckpt_every == 0:
@@ -172,6 +203,11 @@ def train_agent(
         log("Interruption : sauvegarde du checkpoint.")
     _save_atomic(etat(complet=True), ckpt_path)
     writer.close()
-    resume = {"step": step, "arret": arret, "reve": reglage}
+    if meilleur["step"] is not None:
+        log(
+            f"Meilleur agent selon le rêve : mise à jour {meilleur['step']:,} "
+            f"({meilleur['points']:+.3f} point imaginé par trajectoire)."
+        )
+    resume = {"step": step, "arret": arret, "reve": reglage, "meilleur": meilleur if meilleur["step"] else None}
     (out_dir / "agent.json").write_text(json.dumps(resume, indent=1))
     return {"step": step, "stopped": arret}

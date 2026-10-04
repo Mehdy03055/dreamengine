@@ -31,6 +31,8 @@ class Trajectoires:
     recompenses: torch.Tensor  # (B, H) dans {-1, 0, 1}
     fins: torch.Tensor  # (B, H) booléen : fin de partie prédite à ce pas
     masque: torch.Tensor  # (B, H) booléen : pas joué avant toute fin de partie
+    contexte: torch.Tensor | None = None  # (B, 3, 3, H, W) : images de mise en route de la mémoire
+    images: torch.Tensor | None = None  # (B, H + 1, 3, H, W) : images vues, pour rejouer la trajectoire
 
 
 class Contextes:
@@ -62,7 +64,8 @@ def imaginer(agent: ActorCritic, env, frames: np.ndarray, actions: np.ndarray, h
     env.reset(frames, actions)
     with torch.no_grad():
         state = agent.burn_in(env.ctx[:, :-1])  # le contexte, que l'agent voit sans décider
-    obs = env.ctx[:, -1]
+    contexte, obs = env.ctx[:, :-1], env.ctx[:, -1]
+    vues = [obs]
     sorties: dict[str, list[torch.Tensor]] = {k: [] for k in ("a", "lp", "ent", "v", "r", "fin")}
     finies = torch.zeros(len(frames), dtype=torch.bool, device=env.ctx.device)
     for _ in range(horizon):
@@ -72,6 +75,7 @@ def imaginer(agent: ActorCritic, env, frames: np.ndarray, actions: np.ndarray, h
         image, recompense, fin = env.step(a, actifs=~finies)  # les parties finies ne sont plus générées
         finies = finies | fin.bool()
         obs = to_unit(image.permute(0, 3, 1, 2))
+        vues.append(obs)
         for k, x in zip(sorties, (a, loi.log_prob(a), loi.entropy(), valeur, recompense, fin), strict=True):
             sorties[k].append(x)
     sorties["v"].append(agent(obs, state)[1])
@@ -84,4 +88,17 @@ def imaginer(agent: ActorCritic, env, frames: np.ndarray, actions: np.ndarray, h
         recompenses=pile["r"].float(),
         fins=pile["fin"].bool(),
         masque=masque_avant_fin(pile["fin"].bool()),
+        contexte=contexte,
+        images=torch.stack(vues, dim=1),
     )
+
+
+@torch.no_grad()
+def rejouer_valeurs(critique: ActorCritic, traj: Trajectoires) -> torch.Tensor:
+    """Valeurs (B, H + 1) que donne `critique` (le critique de référence, D-045) sur les images d'une trajectoire."""
+    state = critique.burn_in(traj.contexte)
+    valeurs = []
+    for t in range(traj.images.shape[1]):
+        _, v, state = critique(traj.images[:, t], state)
+        valeurs.append(v)
+    return torch.stack(valeurs, dim=1)

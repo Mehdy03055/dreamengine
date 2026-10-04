@@ -83,3 +83,14 @@ def test_contextes_tires_des_donnees_d_entrainement_seulement(petit_run):
     # Même pas, mêmes contextes : la reprise d'un entraînement retire exactement les mêmes départs.
     assert np.array_equal(contextes.tirer(64, step=3)[2], idx)
     assert not np.array_equal(contextes.tirer(64, step=4)[2], idx)
+
+
+def test_rejouer_les_valeurs_d_une_trajectoire():
+    from dreamengine.agent.imagination import rejouer_valeurs
+
+    ac = agent()
+    torch.nn.init.normal_(ac.critic.weight)
+    traj = imaginer(ac, ReveFactice([[0, 0, 0], [0, 1, 0]]), *depart(2), horizon=3)
+    assert traj.images.shape == (2, 4, 3, 64, 64) and traj.contexte.shape == (2, 3, 3, 64, 64)
+    # Le même réseau, rejoué sur les images vues, redonne exactement les valeurs de la trajectoire.
+    assert torch.allclose(rejouer_valeurs(ac, traj), traj.valeurs.detach(), atol=1e-5)

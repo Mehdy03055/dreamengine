@@ -159,7 +159,11 @@ class AgentSection(StrictModel):
     entropy: float = Field(1e-2, ge=0, description="Poids du bonus d'entropie (D-043).")
     lr: float = Field(1e-4, gt=0)
     weight_decay: float = Field(0.0, ge=0)
-    max_grad_norm: float = Field(100.0, gt=0)
+    max_grad_norm: float = Field(10.0, gt=0, description="Écrêtage des gradients (D-045).")
+    critic_ema: float = Field(
+        0.98, ge=0, lt=1, description="Critique de référence : part gardée à chaque mise à jour (D-045 ; 0 : aucun)."
+    )
+    best_window: int = Field(500, gt=0, description="Mises à jour moyennées pour garder le meilleur agent (D-045).")
     steps: int = Field(25_000, gt=0, description="Mises à jour visées (D-038, reprise possible).")
     ckpt_every: int = Field(1000, gt=0)
     keep_every: int = Field(2500, gt=0, description="Checkpoints gardés pour la courbe d'apprentissage réelle.")

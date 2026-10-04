@@ -20,7 +20,7 @@ import numpy as np
 import torch
 
 from dreamengine.agent.actor_critic import ActorCritic, Joueur
-from dreamengine.agent.train import GARDES, load_agent
+from dreamengine.agent.train import GARDES, MEILLEUR, load_agent
 from dreamengine.config import Config
 from dreamengine.data.storage import EpisodeIndex
 from dreamengine.games.base import DreamGame
@@ -192,8 +192,11 @@ def evaluate_agent(
         res["politiques"][politique] = resume(scores, e.bootstrap, longueurs)
         log(f"{politique} : moyenne {np.mean(scores):+.2f} sur {len(scores)} parties")
 
-    agent, step = load_agent(run_dir / "agent" / CHECKPOINT, device)
-    res["agent_maj"] = step
+    # Le meilleur agent selon les points imaginés, s'il a été gardé (D-045), sinon le dernier.
+    meilleur = run_dir / "agent" / MEILLEUR
+    agent, step = load_agent(meilleur if meilleur.exists() else run_dir / "agent" / CHECKPOINT, device)
+    res["agent_maj"], res["agent_source"] = step, "meilleur" if meilleur.exists() else "dernier"
+    log(f"agent évalué : {'le meilleur selon le rêve' if meilleur.exists() else 'le dernier'} ({step:,} mises à jour)")
     if dream is None:
         from dreamengine.world_model.dream import DreamEnv
 
