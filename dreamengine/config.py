@@ -168,6 +168,17 @@ class AgentSection(StrictModel):
     seed: int = 0
 
 
+class EvalSection(StrictModel):
+    """`dream eval` : l'agent dans le vrai jeu (§6.7)."""
+
+    episodes: int = Field(100, gt=0, description="Parties par politique, à graines fixes.")
+    seed: int = Field(1_000_000_000, ge=0, description="Première graine ; celles de la collecte sont sautées.")
+    bootstrap: int = Field(10_000, gt=0, description="Rééchantillonnages du bootstrap (IC à 95 %).")
+    curve_episodes: int = Field(20, gt=0, description="Parties par checkpoint gardé (courbe d'apprentissage).")
+    dream_max_steps: int | None = Field(None, gt=0, description="Pas maximum d'une partie rêvée (défaut : du jeu).")
+    gif_steps: int = Field(300, gt=0, description="Images du GIF d'une partie de l'agent.")
+
+
 class Config(StrictModel):
     game: GameSection
     collect: CollectSection = Field(default_factory=CollectSection)
@@ -179,6 +190,7 @@ class Config(StrictModel):
     drift: DriftSection = Field(default_factory=DriftSection)
     play: PlaySection = Field(default_factory=PlaySection)
     agent: AgentSection = Field(default_factory=AgentSection)
+    eval: EvalSection = Field(default_factory=EvalSection)
 
 
 def load_config(path: Path) -> Config:

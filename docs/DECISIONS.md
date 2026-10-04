@@ -267,3 +267,7 @@ Encodeur de 4 niveaux (32, 32, 64, 64 canaux, un bloc résiduel puis une réduct
 ### D-040 : une partie finie dans le rêve est masquée, pas relancée
 
 DIAMOND relance aussitôt une partie finie dans l'imagination, à partir d'un nouveau contexte réel. Ici, les pas qui suivent une fin prédite sont exclus des pertes et des statistiques : c'est plus simple et sans biais, pour un coût faible (des images générées pour rien) tant que peu de trajectoires finissent en 15 pas. La part de trajectoires finies est suivie dans TensorBoard ; si elle dépassait la moitié, la relance deviendrait rentable.
+
+### D-041 : graines d'évaluation, et score rêvé mesuré depuis les mêmes départs
+
+Les 100 parties d'évaluation utilisent les graines consécutives à partir de 1 000 000 000, en sautant toute graine déjà utilisée par la collecte : l'agent n'est jamais jugé sur une partie présente dans les données du world model. Les trois politiques jouent les mêmes graines, et chaque partie a son propre générateur de tirages (aléatoire et agent), pour que le résultat d'une partie ne dépende pas des autres. Pour l'écart rêve / réalité, l'agent rejoue ces mêmes parties dans le rêve, à partir de la première image de chaque graine (contexte complété comme en début d'épisode, D-015) et jusqu'à la fin prédite ou à la même limite de pas que le vrai jeu : les deux scores portent ainsi sur les mêmes départs.

@@ -232,9 +232,41 @@ def agent(
 
 
 @app.command(name="eval")
-def evaluate(game: str = GameOption) -> None:
-    """Évaluer l'agent dans le vrai jeu et générer un rapport."""
-    _pas_encore(3)
+def evaluate(
+    game: str = GameOption,
+    config: Path | None = ConfigOption,
+    runs_dir: Path = RunsOption,
+    device: str | None = typer.Option(None, help="cuda, mps ou cpu (défaut : le meilleur disponible)."),
+) -> None:
+    """Évaluer l'agent du rêve dans le vrai jeu, face au hasard et à l'heuristique, et générer le rapport.
+
+    100 parties à graines fixes par politique, intervalles de confiance à 95 % par bootstrap, score
+    rêvé contre score réel, courbe d'apprentissage réelle. Il faut d'abord `dream agent`.
+    """
+    from rich.console import Console
+    from rich.table import Table
+
+    from dreamengine.device import pick_device
+    from dreamengine.eval.real_env_eval import evaluate_agent
+
+    cfg, _ = _charger(game, config)
+    run = runs_dir / game
+    if not (run / "agent" / "checkpoint.pt").exists():
+        raise typer.BadParameter(f"pas d'agent dans {run} : lancer d'abord dream agent --game {game}")
+    res = evaluate_agent(cfg, run, pick_device(device), log=typer.echo)
+
+    table = Table(title=f"{game} : {res['politiques']['agent']['parties']} parties dans le vrai jeu")
+    for col in ("politique", "moyenne", "écart-type", "IC 95 %"):
+        table.add_column(col, justify="right")
+    lignes = [*res["politiques"].items(), ("agent, touche préférée", res["agent_touche_preferee"])]
+    for nom, r in [*lignes, ("agent dans le rêve", res["agent_dans_le_reve"])]:
+        table.add_row(
+            nom, f"{r['moyenne']:+.2f}", f"{r['ecart_type']:.2f}", f"[{r['ic_bas']:+.2f} ; {r['ic_haut']:+.2f}]"
+        )
+    Console().print(table)
+    verdict = "oui" if res["verdict"]["ic_disjoints"] else "non"
+    typer.echo(f"Critère : l'agent bat le hasard avec des intervalles disjoints : {verdict}.")
+    typer.echo(f"Résultats : {run / 'eval' / 'eval.json'}")
 
 
 @app.command()

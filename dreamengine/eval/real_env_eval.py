@@ -1,0 +1,226 @@
+"""`dream eval` : l'agent du rêve face au vrai jeu (§6.7).
+
+Trois politiques jouent les mêmes 100 parties à graines fixes, distinctes de celles de la collecte :
+aléatoire, heuristique (« scriptée ») et l'agent entraîné dans le rêve, qui tire ses touches au sort
+selon ses probabilités (D-036). Pour chacune : moyenne, écart-type et intervalle de confiance à 95 %
+par bootstrap. Le même agent joue aussi les mêmes parties dans le rêve, depuis les mêmes premières
+images, pour mesurer l'écart entre score rêvé et score réel. Enfin, chaque checkpoint gardé pendant
+l'apprentissage est évalué dans le vrai jeu : la courbe d'apprentissage réelle, mesurée après coup.
+"""
+
+from __future__ import annotations
+
+import json
+import time
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import torch
+
+from dreamengine.agent.actor_critic import ActorCritic
+from dreamengine.agent.train import GARDES, load_agent
+from dreamengine.config import Config
+from dreamengine.data.storage import EpisodeIndex
+from dreamengine.games.base import DreamGame
+from dreamengine.world_model.diffusion import to_unit
+from dreamengine.world_model.train import CHECKPOINT
+
+POLITIQUES = ("aleatoire", "heuristique", "agent")
+
+
+def graines_d_evaluation(n: int, base: int, interdites: set[int]) -> list[int]:
+    """n graines consécutives à partir de `base`, en sautant celles de la collecte."""
+    graines, g = [], base
+    while len(graines) < n:
+        if g not in interdites:
+            graines.append(g)
+        g += 1
+    return graines
+
+
+def bootstrap_ic(scores: np.ndarray, n_resamples: int, seed: int = 0, niveau: float = 0.95) -> tuple[float, float]:
+    """Intervalle de confiance de la moyenne par bootstrap percentile, à graine fixée."""
+    scores = np.asarray(scores, dtype=np.float64)
+    idx = np.random.default_rng(seed).integers(len(scores), size=(n_resamples, len(scores)))
+    moyennes = scores[idx].mean(axis=1)
+    alpha = (1 - niveau) / 2
+    return float(np.quantile(moyennes, alpha)), float(np.quantile(moyennes, 1 - alpha))
+
+
+def resume(scores, n_resamples: int, longueurs=None) -> dict[str, Any]:
+    scores = np.asarray(scores, dtype=np.float64)
+    bas, haut = bootstrap_ic(scores, n_resamples)
+    r = {
+        "moyenne": float(scores.mean()),
+        "ecart_type": float(scores.std(ddof=1)) if len(scores) > 1 else 0.0,
+        "ic_bas": bas,
+        "ic_haut": haut,
+        "min": float(scores.min()),
+        "max": float(scores.max()),
+        "parties": len(scores),
+        "scores": scores.tolist(),
+    }
+    if longueurs is not None:
+        r["longueur_moyenne"] = float(np.mean(longueurs))
+    return r
+
+
+def jouer_politique(make_env: Callable[[], DreamGame], politique: str, graines: list[int]) -> tuple[list, list]:
+    """Parties de la politique aléatoire ou heuristique ; renvoie scores et longueurs."""
+    scores, longueurs = [], []
+    env = make_env()
+    for g in graines:
+        env.reset(seed=g)
+        rng = np.random.default_rng([g, 1])
+        score, n, fini = 0.0, 0, False
+        while not fini:
+            if politique == "aleatoire":
+                a = int(rng.integers(env.action_space.n))
+            elif politique == "heuristique":
+                a = env.heuristic_action()
+            else:
+                raise ValueError(f"politique inconnue : {politique}")
+            _, r, term, trunc, _ = env.step(a)
+            score, n, fini = score + r, n + 1, term or trunc
+        scores.append(score)
+        longueurs.append(n)
+    return scores, longueurs
+
+
+def _choisir(logits: torch.Tensor, rngs: list[np.random.Generator], greedy: bool) -> np.ndarray:
+    """Une touche par partie : tirée au sort avec le générateur propre à la partie (D-036), ou la plus probable."""
+    if greedy:
+        return logits.argmax(-1).cpu().numpy()
+    probas = logits.double().softmax(-1).cpu().numpy()
+    return np.array([rng.choice(len(p), p=p / p.sum()) for rng, p in zip(rngs, probas, strict=True)])
+
+
+@torch.no_grad()
+def jouer_agent(
+    agent: ActorCritic,
+    make_env: Callable[[], DreamGame],
+    graines: list[int],
+    device: torch.device,
+    greedy: bool = False,
+    gif_steps: int = 0,
+) -> tuple[list, list, np.ndarray | None]:
+    """L'agent joue une partie par graine, toutes en parallèle ; renvoie scores, longueurs et les images
+    des `gif_steps` premiers pas de la première partie."""
+    envs = [make_env() for _ in graines]
+    obs = np.stack([env.reset(seed=g)[0] for env, g in zip(envs, graines, strict=True)])
+    rngs = [np.random.default_rng([g, 2]) for g in graines]
+    state = agent.initial_state(len(graines), device)
+    scores, longueurs = np.zeros(len(graines)), np.zeros(len(graines), dtype=int)
+    actives = np.ones(len(graines), dtype=bool)
+    images = [obs[0].copy()] if gif_steps else []
+    while actives.any():
+        x = to_unit(torch.from_numpy(obs).to(device).permute(0, 3, 1, 2))
+        logits, _, state = agent(x, state)
+        actions = _choisir(logits, rngs, greedy)
+        for i in np.flatnonzero(actives):
+            obs[i], r, term, trunc, _ = envs[i].step(int(actions[i]))
+            scores[i] += r
+            longueurs[i] += 1
+            actives[i] = not (term or trunc)
+        if gif_steps and len(images) < gif_steps and longueurs[0] == len(images):
+            images.append(obs[0].copy())
+    return scores.tolist(), longueurs.tolist(), np.stack(images) if gif_steps else None
+
+
+@torch.no_grad()
+def jouer_agent_dans_le_reve(
+    agent: ActorCritic, dream, premieres_images: np.ndarray, graines: list[int], max_steps: int
+) -> tuple[list, list]:
+    """L'agent joue dans le rêve depuis les premières images des vraies parties.
+
+    Comme à l'entraînement du world model en début de partie (D-015), le contexte répète la première
+    image avec la touche « rien ». La partie s'arrête à la fin prédite ou à `max_steps` pas.
+    """
+    n = len(graines)
+    dream.reset(np.repeat(premieres_images[:, None], 4, axis=1), np.zeros((n, 3), dtype=np.int64))
+    state = agent.burn_in(dream.ctx[:, :-1])
+    obs = dream.ctx[:, -1]
+    rngs = [np.random.default_rng([g, 2]) for g in graines]
+    scores, longueurs = np.zeros(n), np.zeros(n, dtype=int)
+    actives = np.ones(n, dtype=bool)
+    for _ in range(max_steps):
+        logits, _, state = agent(obs, state)
+        image, recompense, fin = dream.step(_choisir(logits, rngs, greedy=False))
+        scores += recompense.cpu().numpy() * actives
+        longueurs += actives
+        actives &= ~fin.cpu().numpy()
+        if not actives.any():
+            break
+        obs = to_unit(image.permute(0, 3, 1, 2))
+    return scores.tolist(), longueurs.tolist()
+
+
+def checkpoints_gardes(agent_dir: Path) -> list[Path]:
+    """Checkpoints gardés pendant l'apprentissage, plus le dernier s'il n'en fait pas partie."""
+    gardes = sorted((agent_dir / GARDES).glob("agent_*.pt"))
+    return gardes + [agent_dir / CHECKPOINT]
+
+
+def evaluate_agent(
+    cfg: Config, run_dir: Path, device: torch.device, log: Callable[[str], None] = print, dream=None
+) -> dict[str, Any]:
+    """Évalue les trois politiques dans le vrai jeu ; écrit `runs/<jeu>/eval/eval.json` et renvoie les résultats."""
+    from dreamengine.games.registry import make
+
+    e, run_dir = cfg.eval, Path(run_dir)
+    out = run_dir / "eval"
+    out.mkdir(parents=True, exist_ok=True)
+
+    def make_env() -> DreamGame:
+        return make(cfg.game.name, cfg.game.params)
+
+    index = EpisodeIndex.load(run_dir / "data", cfg.game.name)
+    graines = graines_d_evaluation(e.episodes, e.seed, {int(x["seed"]) for x in index.episodes})
+    debut = time.time()
+    res: dict[str, Any] = {"jeu": cfg.game.name, "graines": [graines[0], graines[-1]], "politiques": {}}
+
+    for politique in ("aleatoire", "heuristique"):
+        scores, longueurs = jouer_politique(make_env, politique, graines)
+        res["politiques"][politique] = resume(scores, e.bootstrap, longueurs)
+        log(f"{politique} : moyenne {np.mean(scores):+.2f} sur {len(scores)} parties")
+
+    agent, step = load_agent(run_dir / "agent" / CHECKPOINT, device)
+    res["agent_maj"] = step
+    scores, longueurs, images = jouer_agent(agent, make_env, graines, device, gif_steps=e.gif_steps)
+    res["politiques"]["agent"] = resume(scores, e.bootstrap, longueurs)
+    res["gif_images"] = images
+    log(f"agent ({step:,} mises à jour) : moyenne {np.mean(scores):+.2f} sur {len(scores)} parties")
+    scores, longueurs, _ = jouer_agent(agent, make_env, graines, device, greedy=True)
+    res["agent_touche_preferee"] = resume(scores, e.bootstrap, longueurs)
+    log(f"agent, touche préférée (indicatif) : moyenne {np.mean(scores):+.2f}")
+
+    if dream is None:
+        from dreamengine.world_model.dream import DreamEnv
+
+        dream = DreamEnv.from_run(run_dir, device, compile=cfg.agent.compile)
+    premieres = np.stack([make_env().reset(seed=g)[0] for g in graines])
+    max_steps = e.dream_max_steps or make_env().params.max_steps
+    scores, longueurs = jouer_agent_dans_le_reve(agent, dream, premieres, graines, max_steps)
+    res["agent_dans_le_reve"] = resume(scores, e.bootstrap, longueurs)
+    log(f"agent dans le rêve : moyenne {np.mean(scores):+.2f} (mêmes départs)")
+
+    courbe = []
+    for chemin in checkpoints_gardes(run_dir / "agent"):
+        a, s = load_agent(chemin, device)
+        if courbe and courbe[-1]["maj"] == s:
+            continue
+        sc, _, _ = jouer_agent(a, make_env, graines[: e.curve_episodes], device)
+        courbe.append({"maj": s} | {k: v for k, v in resume(sc, e.bootstrap).items() if k != "scores"})
+        log(f"courbe : {s:,} mises à jour, moyenne {np.mean(sc):+.2f} sur {len(sc)} parties")
+    res["courbe"] = courbe
+
+    pol = res["politiques"]
+    res["verdict"] = {
+        "ic_disjoints": pol["agent"]["ic_bas"] > pol["aleatoire"]["ic_haut"],
+        "bat_le_hasard": pol["agent"]["moyenne"] > pol["aleatoire"]["moyenne"],
+    }
+    res["duree_s"] = time.time() - debut
+    (out / "eval.json").write_text(json.dumps({k: v for k, v in res.items() if k != "gif_images"}, indent=1))
+    return res
