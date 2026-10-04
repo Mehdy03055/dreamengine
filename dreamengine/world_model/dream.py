@@ -82,21 +82,35 @@ class DreamEnv:
         return frames[:, -1]
 
     @torch.no_grad()
-    def step(self, actions) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-        """actions (B,) ; renvoie l'image suivante (B, H, W, 3) uint8, la récompense (B,) et la fin (B,) prédites."""
+    def step(self, actions, actifs=None) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        """actions (B,) ; renvoie l'image suivante (B, H, W, 3) uint8, la récompense (B,) et la fin (B,) prédites.
+
+        `actifs` (B,) booléen, facultatif : les parties déjà finies (faux) ne sont plus générées (leur image
+        reste figée, récompense 0, pas de fin), et une image où la fin de partie est prédite n'est pas
+        regénérée après un événement, puisque la partie s'arrête là (D-042). Sans `actifs`, tout est généré.
+        """
         if self.ctx is None:
             raise RuntimeError("appeler reset() avant step()")
         a = _tenseur(actions, self.device, torch.long).reshape(-1)
         actions4 = torch.cat([self.prev_actions, a[:, None]], dim=1)
+        partiel = actifs is not None
+        actifs = _tenseur(actifs, self.device, torch.bool) if partiel else torch.ones_like(a, dtype=torch.bool)
         with autocast(self.device):
-            image = self._generer(self.ctx, actions4, self.sampling_steps)
+            if bool(actifs.all()):
+                image = self._generer(self.ctx, actions4, self.sampling_steps)
+            else:
+                image = to_uint8(self.ctx[:, -1])  # parties finies : image figée
+                if bool(actifs.any()):
+                    image[actifs] = self._generer(self.ctx[actifs], actions4[actifs], self.sampling_steps)
             suivante = to_unit(image)  # le contexte est exactement l'image montrée, arrondie au pixel
             if self.reward_end is not None:
                 etat_avant = self.state
                 logits_r, logits_f, self.state = self.reward_end(
                     self.ctx[:, -1:], a[:, None], suivante[:, None], etat_avant
                 )
-                evenement = logits_r[:, 0].argmax(-1) != 1  # un point marqué ou perdu est prédit
+                evenement = (logits_r[:, 0].argmax(-1) != 1) & actifs  # un point marqué ou perdu est prédit
+                if partiel:
+                    evenement &= logits_f[:, 0].argmax(-1) == 0  # la partie continue après cette image
                 if self.event_steps and evenement.any():
                     image[evenement] = self._generer(self.ctx[evenement], actions4[evenement], self.event_steps)
                     suivante = to_unit(image)
@@ -104,6 +118,7 @@ class DreamEnv:
                         self.ctx[:, -1:], a[:, None], suivante[:, None], etat_avant
                     )
                 recompense, fin = logits_r[:, 0].argmax(-1) - 1, logits_f[:, 0].argmax(-1).bool()
+                recompense, fin = recompense * actifs, fin & actifs
             else:
                 recompense = torch.zeros(len(a), dtype=torch.long, device=self.device)
                 fin = torch.zeros(len(a), dtype=torch.bool, device=self.device)

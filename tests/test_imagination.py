@@ -20,13 +20,14 @@ class ReveFactice:
     """Rêve scripté : renvoie des images aléatoires et les fins de partie demandées."""
 
     def __init__(self, fins):
-        self.fins, self.t, self.device = torch.tensor(fins), 0, CPU
+        self.fins, self.t, self.device, self.actifs = torch.tensor(fins), 0, CPU, []
 
     def reset(self, frames, actions):
         self.t = 0
         self.ctx = to_unit(torch.from_numpy(frames).permute(0, 1, 4, 2, 3))
 
-    def step(self, a):
+    def step(self, a, actifs=None):
+        self.actifs.append(actifs.tolist())
         b = len(a)
         image = torch.randint(0, 256, (b, 64, 64, 3), dtype=torch.uint8)
         fin = self.fins[:, self.t]
@@ -47,7 +48,9 @@ def test_masque_apres_une_fin():
 
 def test_trajectoires_scriptees():
     fins = [[0, 0, 1, 0], [0, 0, 0, 0]]
-    traj = imaginer(agent(), ReveFactice(fins), *depart(2), horizon=4)
+    reve = ReveFactice(fins)
+    traj = imaginer(agent(), reve, *depart(2), horizon=4)
+    assert reve.actifs == [[True, True], [True, True], [True, True], [False, True]]  # finie au pas 2
     assert traj.actions.shape == traj.log_probs.shape == traj.recompenses.shape == (2, 4)
     assert traj.valeurs.shape == (2, 5)
     assert traj.masque.int().tolist() == [[1, 1, 1, 0], [1, 1, 1, 1]]

@@ -64,11 +64,13 @@ def imaginer(agent: ActorCritic, env, frames: np.ndarray, actions: np.ndarray, h
         state = agent.burn_in(env.ctx[:, :-1])  # le contexte, que l'agent voit sans décider
     obs = env.ctx[:, -1]
     sorties: dict[str, list[torch.Tensor]] = {k: [] for k in ("a", "lp", "ent", "v", "r", "fin")}
+    finies = torch.zeros(len(frames), dtype=torch.bool, device=env.ctx.device)
     for _ in range(horizon):
         logits, valeur, state = agent(obs, state)
         loi = Categorical(logits=logits.float())
         a = loi.sample()
-        image, recompense, fin = env.step(a)
+        image, recompense, fin = env.step(a, actifs=~finies)  # les parties finies ne sont plus générées
+        finies = finies | fin.bool()
         obs = to_unit(image.permute(0, 3, 1, 2))
         for k, x in zip(sorties, (a, loi.log_prob(a), loi.entropy(), valeur, recompense, fin), strict=True):
             sorties[k].append(x)

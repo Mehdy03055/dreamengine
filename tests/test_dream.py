@@ -111,3 +111,55 @@ def test_accepte_des_tenseurs_sans_passer_par_numpy(monkeypatch):
     env.reset(frames_t, actions_t)
     obs, recompense, fin = env.step(torch.tensor([1, 4]))
     assert obs.shape == (2, 64, 64, 3)
+
+
+def espionner(env):
+    appels, generer = [], env._generer
+
+    def espion(ctx, actions4, steps):
+        appels.append((len(ctx), steps))
+        return generer(ctx, actions4, steps)
+
+    env._generer = espion
+    return appels
+
+
+def forcer_prediction(reward_end, classe_recompense, fin):
+    head = reward_end.head[-1]
+    torch.nn.init.zeros_(head.weight)
+    with torch.no_grad():
+        head.bias.zero_()
+        head.bias[classe_recompense] = 10.0
+        head.bias[3 + int(fin)] = 10.0
+
+
+def test_les_parties_finies_ne_sont_plus_generees():
+    denoiser, reward_end = modeles()
+    forcer_prediction(reward_end, 2, fin=False)  # +1 prédit partout
+    env = DreamEnv(denoiser, reward_end, torch.device("cpu"), sampling_steps=2, event_steps=7)
+    appels = espionner(env)
+    frames, actions = depart(b=3)
+    env.reset(frames, actions)
+    obs, recompense, fin = env.step([1, 2, 3], actifs=[True, False, True])
+    assert appels == [(2, 2), (2, 7)]  # seules les 2 parties en cours sont générées, puis regénérées
+    assert torch.equal(obs[1], torch.from_numpy(frames[1, -1]))  # image figée
+    assert recompense.tolist() == [1, 0, 1] and fin.tolist() == [False, False, False]
+    appels.clear()
+    env.step([0, 0, 0], actifs=[False, False, False])
+    assert appels == []
+
+
+def test_pas_de_passes_en_plus_quand_la_partie_finit():
+    denoiser, reward_end = modeles()
+    forcer_prediction(reward_end, 0, fin=True)  # -1 et fin de partie prédits partout
+    env = DreamEnv(denoiser, reward_end, torch.device("cpu"), sampling_steps=2, event_steps=7)
+    appels = espionner(env)
+    frames, actions = depart()
+    env.reset(frames, actions)
+    _, recompense, fin = env.step([1, 2], actifs=[True, True])
+    assert appels == [(2, 2)]  # l'image de fin n'est pas regénérée : la partie s'arrête là
+    assert recompense.tolist() == [-1, -1] and fin.tolist() == [True, True]
+    appels.clear()
+    env.reset(frames, actions)
+    env.step([1, 2])  # sans `actifs` (mesure de la dérive, dream play) : comportement inchangé
+    assert appels == [(2, 2), (2, 7)]

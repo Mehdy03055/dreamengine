@@ -147,7 +147,7 @@ def jouer_agent_dans_le_reve(
     actives = np.ones(n, dtype=bool)
     for _ in range(max_steps):
         logits, _, state = agent(obs, state)
-        image, recompense, fin = dream.step(_choisir(logits, rngs, greedy=False))
+        image, recompense, fin = dream.step(_choisir(logits, rngs, greedy=False), actifs=actives.copy())
         scores += recompense.cpu().numpy() * actives
         longueurs += actives
         actives &= ~fin.cpu().numpy()

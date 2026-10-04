@@ -101,6 +101,9 @@ def train_agent(
     agent = build_actor_critic(cfg, num_actions).to(device)
     opt = torch.optim.AdamW(agent.parameters(), lr=a.lr, weight_decay=a.weight_decay, eps=1e-8)
     step = 0
+    if restart:  # les checkpoints gardés d'un ancien apprentissage fausseraient la courbe d'apprentissage
+        for ancien in (out_dir / GARDES).glob("agent_*.pt"):
+            ancien.unlink()
     if ckpt_path.exists() and not restart:
         ckpt = torch.load(ckpt_path, map_location=device, weights_only=False)
         agent.load_state_dict(ckpt["model"])

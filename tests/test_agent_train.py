@@ -59,7 +59,7 @@ class ReveUneToucheGagnante:
     def reset(self, frames, actions):
         self.ctx = to_unit(torch.from_numpy(frames).permute(0, 1, 4, 2, 3))
 
-    def step(self, a):
+    def step(self, a, actifs=None):
         image = torch.full((len(a), 64, 64, 3), 40, dtype=torch.uint8)
         return image, (a == 2).long(), torch.zeros(len(a), dtype=torch.bool)
 
@@ -107,6 +107,8 @@ def test_reprise_exacte_dans_un_vrai_reve(petit_run, tmp_path):
     gardes = sorted(p.name for p in (tmp_path / "dun_trait/agent/checkpoints").iterdir())
     assert gardes == ["agent_0000002.pt", "agent_0000004.pt"]
     assert entrainer("dun_trait", 4)["stopped"] == "deja_fait"
+    train_agent(cfg, 5, cache, tmp_path / "dun_trait", CPU, steps=1, restart=True, log=lambda _: None)
+    assert not list((tmp_path / "dun_trait/agent/checkpoints").iterdir())  # anciens checkpoints gardés effacés
 
 
 def test_arret_sur_duree(petit_run, tmp_path):
