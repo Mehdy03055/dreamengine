@@ -18,7 +18,8 @@ args = parser.parse_args()
 
 e = EventAccumulator(str(args.dossier / "tensorboard"), size_guidance={"scalars": 0})
 e.Reload()
-series = {c: {s.step: s.value for s in e.Scalars(f"agent/{c}")} for c in COLONNES}
+presentes = set(e.Tags()["scalars"])
+series = {c: {s.step: s.value for s in e.Scalars(f"agent/{c}")} if f"agent/{c}" in presentes else {} for c in COLONNES}
 print("maj     " + "  ".join(f"{c[:14]:>14}" for c in COLONNES))
 for step in sorted(series["points_par_trajectoire"]):
     if step >= args.depuis and step % args.pas == 0:
