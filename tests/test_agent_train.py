@@ -129,3 +129,18 @@ def test_commande_agent(petit_run):
 def test_commande_agent_sans_world_model(tmp_path):
     result = CliRunner().invoke(app, ["agent", "--game", "snake", "--runs-dir", str(tmp_path)])
     assert result.exit_code != 0 and "dream train" in result.output
+
+
+def test_aucun_tenseur_converti_en_numpy_pendant_l_apprentissage(petit_run, tmp_path, monkeypatch):
+    """Sur le GPU, un tenseur converti en numpy fait planter : le chemin complet est vérifié sur le processeur."""
+    runs, cfg_path = petit_run
+    cfg = config(cfg_path, batch_size=2, horizon=3)
+    for etape in ("world_model", "reward_end"):
+        (tmp_path / etape).symlink_to(runs / "snake" / etape)
+    cache = cache_de(runs)
+
+    def interdit(*_, **__):
+        raise TypeError("can't convert cuda:0 device type tensor to numpy")
+
+    monkeypatch.setattr(torch.Tensor, "__array__", interdit)
+    assert train_agent(cfg, 5, cache, tmp_path, CPU, steps=1, log=lambda _: None)["step"] == 1

@@ -19,6 +19,16 @@ from dreamengine.world_model.diffusion import Denoiser, sample, to_uint8, to_uni
 from dreamengine.world_model.reward_end import LSTMState, RewardEndModel
 
 
+def _tenseur(x, device: torch.device, dtype: torch.dtype | None = None) -> torch.Tensor:
+    """Tableau numpy, liste ou tenseur (déjà sur le GPU, par exemple les touches de l'agent) vers `device`.
+
+    Passer par numpy échouerait pour un tenseur du GPU : il doit être déplacé tel quel.
+    """
+    if not torch.is_tensor(x):
+        x = np.asarray(x)
+    return torch.as_tensor(x, device=device, dtype=dtype)
+
+
 class DreamEnv:
     def __init__(
         self,
@@ -62,9 +72,9 @@ class DreamEnv:
     @torch.no_grad()
     def reset(self, frames, actions) -> torch.Tensor:
         """frames (B, 4, H, W, 3) uint8, actions (B, 3) ; renvoie la dernière image du contexte (B, H, W, 3)."""
-        frames = torch.as_tensor(np.asarray(frames), device=self.device)
+        frames = _tenseur(frames, self.device)
         self.ctx = to_unit(frames.permute(0, 1, 4, 2, 3))
-        self.prev_actions = torch.as_tensor(np.asarray(actions), device=self.device, dtype=torch.long)
+        self.prev_actions = _tenseur(actions, self.device, torch.long)
         self.state = None
         if self.reward_end is not None:  # mise en route de la mémoire sur les 3 transitions du contexte
             with autocast(self.device):
@@ -76,7 +86,7 @@ class DreamEnv:
         """actions (B,) ; renvoie l'image suivante (B, H, W, 3) uint8, la récompense (B,) et la fin (B,) prédites."""
         if self.ctx is None:
             raise RuntimeError("appeler reset() avant step()")
-        a = torch.as_tensor(np.asarray(actions), device=self.device, dtype=torch.long).reshape(-1)
+        a = _tenseur(actions, self.device, torch.long).reshape(-1)
         actions4 = torch.cat([self.prev_actions, a[:, None]], dim=1)
         with autocast(self.device):
             image = self._generer(self.ctx, actions4, self.sampling_steps)

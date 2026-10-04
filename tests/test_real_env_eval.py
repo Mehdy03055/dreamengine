@@ -173,3 +173,18 @@ def test_commande_eval_sans_agent(tmp_path):
 
     result = CliRunner().invoke(app, ["eval", "--game", "snake", "--runs-dir", str(tmp_path)])
     assert result.exit_code != 0 and "dream agent" in result.output
+
+
+def test_evaluation_sans_tenseur_converti_en_numpy(petit_run, monkeypatch):
+    """Sur le GPU, un tenseur converti en numpy fait planter : le chemin complet est vérifié sur le processeur."""
+    runs, _ = petit_run
+    dream = DreamEnv.from_run(runs / "snake", CPU)
+    premieres = np.stack([snake().reset(seed=g)[0] for g in (1, 2)])
+
+    def interdit(*_, **__):
+        raise TypeError("can't convert cuda:0 device type tensor to numpy")
+
+    monkeypatch.setattr(torch.Tensor, "__array__", interdit)
+    assert len(jouer_agent(agent(), snake, [1, 2], CPU, gif_steps=3)[0]) == 2
+    assert len(jouer_agent(agent(), snake, [1, 2], CPU, greedy=True)[0]) == 2
+    assert len(jouer_agent_dans_le_reve(agent(), dream, premieres, [1, 2], max_steps=3)[0]) == 2

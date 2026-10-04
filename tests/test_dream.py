@@ -95,3 +95,19 @@ def test_passes_supplementaires_apres_un_evenement():
         _, recompense, _ = env.step([1, 2])
         assert appels == attendu
         assert recompense.tolist() == [classe - 1] * 2
+
+
+def test_accepte_des_tenseurs_sans_passer_par_numpy(monkeypatch):
+    # Sur le GPU, convertir un tenseur en tableau numpy échoue : on simule ce cas sur le processeur.
+    denoiser, reward_end = modeles()
+    env = DreamEnv(denoiser, reward_end, torch.device("cpu"))
+    frames, actions = depart()
+    frames_t, actions_t = torch.from_numpy(frames), torch.from_numpy(actions)
+
+    def interdit(*_, **__):
+        raise TypeError("can't convert cuda:0 device type tensor to numpy")
+
+    monkeypatch.setattr(torch.Tensor, "__array__", interdit)
+    env.reset(frames_t, actions_t)
+    obs, recompense, fin = env.step(torch.tensor([1, 4]))
+    assert obs.shape == (2, 64, 64, 3)
