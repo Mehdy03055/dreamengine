@@ -232,3 +232,11 @@ Mesures sur le MSI après une nuit d'entraînement (100 000 pas de world model, 
 ### D-035 : vérifier que le rêve tire son hasard comme le vrai jeu
 
 Demande de Mohamed. Faire réapparaître la pomme ne suffit pas : si le rêve la plaçait plus souvent dans certaines zones, un agent entraîné dans le rêve pourrait apprendre une préférence qui n'existe pas dans le vrai jeu. Chaque jeu peut lire sur une image l'issue de son tirage au hasard (`random_outcome` ; Snake : la case de la nouvelle pomme). Sur jusqu'à 1 024 contextes de validation pris juste après un point marqué, on compare la case choisie par le vrai jeu et celle choisie par le rêve, à partir des mêmes images, regroupées en 16 zones de l'écran ; l'écart est la distance de variation totale, et sa significativité un test de permutation (2 000 permutations). Le rapport de dérive affiche les deux cartes côte à côte et conclut « aucune différence détectable » si p ≥ 0,05. Écarté : un test du χ² case par case, qui demanderait bien plus de tirages pour 256 cases.
+
+### Bilan du world model de Breakout, et hasard de Snake (04/10/2026)
+
+**Breakout** (une nuit sur le MSI) : cohérent sur 200 pas, 98 % d'images valides au dernier pas ; images ordinaires valides à 100 % avec 3 passes ; images après une brique cassée valides à 99 % dès 10 passes (l'événement est rare mais prévisible, plus de passes n'apporte rien) ; réglage retenu : 3 passes, 10 après un événement, sans bruit de contexte ; 47 images/s en jeu ; F1 du modèle récompense/fin : 1,000 sur les briques et sur les fins (pas de récompense −1 dans ce jeu).
+
+**Snake, rapport refait avec la mesure du hasard (D-035)** : toujours cohérent (98 % d'images valides au pas 200 ; 100 % au premier passage, l'écart vient du tirage des rollouts) ; réglage retenu : 3 passes, 20 après un événement, bruit de contexte 0,15 ; 40 images/s. Sur 1 009 nouvelles pommes, l'écart entre les répartitions du rêve et du vrai jeu vaut 0,074 (16 zones) avec p = 0,335 : **aucune préférence détectable du rêve dans le placement de la pomme**. Un agent entraîné dans le rêve ne pourra donc pas exploiter un biais de placement.
+
+**Semaine 2 terminée** : world models et modèles récompense/fin des deux jeux, dérive mesurée et cohérente sur 200 pas, `dream play` validé sur le MSI.

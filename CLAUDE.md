@@ -13,7 +13,8 @@
 - **Semaine 2 (plan `docs/SEMAINE2.md` validé, D-025 à D-032)** : étapes 2.1 à 2.7 codées et testées (130 tests) le 02/10/2026. `dream train --game <jeu>` enchaîne world model (reprise automatique, `--hours`), modèle récompense/fin, puis mesure de la dérive (rapport `runs/<jeu>/world_model/drift.md`).
 - 2.8 terminée (03/10/2026) : **rêve de Snake cohérent sur 200 pas** (100 % d'images valides au pas 200, 46 rollouts), 44 images/s en jeu, avec passes adaptatives (3 passes, 20 après un événement, D-034). Bilan chiffré en fin de `docs/DECISIONS.md`.
 - 2.9 validée sur le MSI (03/10/2026) : Snake jouable dans le navigateur, 18 à 38 images/s, pomme qui réapparaît, mort prédite. **Critère de la semaine 2 atteint pour Snake.**
-- Prochaine action de Mohamed : nuit d'entraînement de Breakout (2.10) : `uv run dream train --game breakout`.
+- 2.10 terminée (04/10/2026) : Breakout cohérent sur 200 pas (98 %), 47 images/s, F1 1,000. Hasard de Snake fidèle au vrai jeu (p = 0,335, D-035). **Semaine 2 terminée.**
+- Prochaine étape : proposer le plan détaillé de la semaine 3 (`docs/SEMAINE3.md` : agent acteur-critique dans le rêve, `dream agent`, `dream eval`) et attendre sa validation.
 - `docs/COMPRENDRE_DREAMENGINE.pdf` : document de compréhension pour Mohamed (semaines 0 à 2).
 - Pistes pour l'après-projet, discutées le 03/10/2026, à écrire dans la section « Perspectives » de `docs/REPORT.md` en semaine 4 : (1) publier les passes adaptatives (D-034) avec la mesure du hasard (D-035) ; (2) rêve exécuté dans le navigateur (distillation à 1 passe, ONNX, WebGPU) ; (3) Tetris comme jeu très aléatoire ; (4) comparaison à DIAMOND sur Atari ; (5) collecte itérative, ensembles de world models contre les exploits ; (6) un world model multi-jeux ; (7) règles modifiables par texte. Recommandation donnée : 1 puis 2.
 - Retours de Mohamed déjà intégrés : mode humain plus lent avec pause au départ (D-020), museau et pomme arrondis (D-021). Habillage décoratif prévu à l'affichage seulement, en semaine 4.
@@ -41,7 +42,7 @@
 - **29/09/2026** : lecture du cahier des charges ; création du dépôt GitHub privé `Mehdy03055/dreamengine` (licence MIT décidée le 02/10/2026) ; rédaction de `docs/PLAN.md` et de `docs/GUIDE_DREAMENGINE.pdf`.
 - **Vérification du Mac** : Apple M2, 8 Go de RAM, environ 11 Go de disque libre. Suffisant pour coder et tester, pas pour les entraînements complets.
 - **30/09/2026** : identification du PC cible (MSI Cyborg 15 A13V). Claude Desktop installé sur ce PC après correction de l'erreur `0x80073CFF` (réglage de registre `HKLM\SOFTWARE\Policies\Microsoft\Windows\Appx\AllowAllTrustedApps = 1`). Si l'erreur revient, chercher un compte d'école ou d'entreprise (inscription MDM) qui réimpose ce réglage.
-- **Points ouverts** : entraînement de Breakout (2.10), puis plan de la semaine 3.
+- **Points ouverts** : plan de la semaine 3 à proposer.
 - **Git** : sur le Mac, les commits sont signés avec une adresse e-mail relais Apple (`@privaterelay.appleid.com`), qui n'est pas rattachée au profil GitHub. Sur le PC (WSL), les commits utilisent l'adresse anonyme GitHub `238254076+Mehdy03055@users.noreply.github.com` (D-006).
 
 ## Langue

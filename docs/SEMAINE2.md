@@ -1,6 +1,7 @@
 # Semaine 2 : plan détaillé
 
 > **Statut : validé par Mohamed le 02/10/2026** (questions A à D : propositions retenues, voir D-025 à D-028).
+> **Terminée le 04/10/2026** : les deux world models sont cohérents sur 200 pas, `dream play` est validé sur le MSI ; bilans chiffrés en fin de `DECISIONS.md` (D-033 à D-035 ajoutées en cours de semaine).
 > Découle de [`PLAN.md`](PLAN.md) (étapes 2.x), du cahier des charges (§6.3 à §6.5) et des décisions D-001 à D-024 de [`DECISIONS.md`](DECISIONS.md).
 
 **Critère d'acceptation (cahier des charges, §7) :** Snake jouable dans le navigateur à 15 images/s ou plus, cohérent sur 200 pas.

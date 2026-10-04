@@ -11,6 +11,7 @@ Le niveau de bruit de contexte utilisé en rêve est choisi sur ces courbes (D-0
 from __future__ import annotations
 
 import json
+import warnings
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -132,7 +133,8 @@ def _courbes(m: dict) -> dict[str, list[float | None]]:
     def moyenne(x):
         if x is None:
             return None
-        with np.errstate(all="ignore"):
+        with warnings.catch_warnings():  # colonnes entièrement vides après la 1re récompense : voulu (D-025)
+            warnings.simplefilter("ignore", RuntimeWarning)
             c = np.nanmean(x, axis=0) if np.isnan(x).any() else x.mean(axis=0)
         return [None if np.isnan(v) else float(v) for v in c]
 
