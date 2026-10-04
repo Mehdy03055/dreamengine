@@ -156,7 +156,7 @@ class AgentSection(StrictModel):
     horizon: int = Field(15, gt=0, description="Pas imaginés par trajectoire (H, §6.6).")
     gamma: float = Field(0.985, gt=0, le=1)
     td_lambda: float = Field(0.95, ge=0, le=1, description="λ des λ-returns.")
-    entropy: float = Field(1e-3, ge=0, description="Poids du bonus d'entropie.")
+    entropy: float = Field(1e-2, ge=0, description="Poids du bonus d'entropie (D-043).")
     lr: float = Field(1e-4, gt=0)
     weight_decay: float = Field(0.0, ge=0)
     max_grad_norm: float = Field(100.0, gt=0)

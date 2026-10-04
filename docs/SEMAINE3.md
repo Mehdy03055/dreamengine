@@ -52,7 +52,7 @@ L'agent ne voit que des images, comme un joueur. À chaque pas, il choisit une t
 
 ### 3.3 L'apprentissage (`agent/train.py`, `dream agent`)
 
-- **REINFORCE avec baseline de valeur et λ-returns** (§6.6), valeurs de DIAMOND : λ = 0,95, γ = 0,985, bonus d'entropie 0,001, AdamW (lr 1e-4), écrêtage des gradients à 100.
+- **REINFORCE avec baseline de valeur et λ-returns** (§6.6), valeurs de DIAMOND : λ = 0,95, γ = 0,985, bonus d'entropie 0,001 (porté à 0,01 après le premier essai, D-043), AdamW (lr 1e-4), écrêtage des gradients à 100.
   - Le **λ-return** est la somme des points obtenus pendant les 15 pas, complétée par l'estimation du critique pour la suite.
   - L'acteur renforce les touches qui ont fait **mieux que prévu** par le critique.
   - Le critique apprend à mieux prévoir.
