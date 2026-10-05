@@ -303,3 +303,19 @@ L'agent n'apprend qu'avec 4 à 18 images en mémoire : 3 de mise en route, puis 
 ### D-045 : un critique de référence lent, un frein sur les gradients, et le meilleur agent gardé
 
 Lecture des courbes TensorBoard de la nuit de Snake (05/10/2026) : les effondrements ne viennent pas de l'entropie, stable entre 0,78 et 0,83 pendant les phases de progrès, mais du critique. Entre 11 000 et 15 250 mises à jour, les points imaginés restent vers +0,65 par trajectoire, alors que la valeur estimée par le critique monte de 0,17 à 6,4, soit environ trois fois la vraie valeur ; la norme des gradients suit, de 0,9 à 63, puis tout s'effondre (valeur −0,2, norme 2) et le cycle recommence. Le critique estime la suite d'une trajectoire avec ses propres prédictions : une surestimation se nourrit d'elle-même, et comme l'acteur partage l'encodeur et la mémoire, les gradients géants du critique finissent par le détruire. Trois parades. D'abord, la suite des λ-returns est estimée par un critique de référence, une copie de l'agent qui rattrape le vrai à 2 % par mise à jour (comme le « slow critic » de DreamerV3) ; il est rejoué sur les images de la trajectoire, sans gradient. Ensuite, l'écrêtage des gradients passe de 100 à 10 : les normes ordinaires restent entre 1 et 15, seuls les coups de volant sont freinés. Enfin, l'agent dont la moyenne des points imaginés sur 500 mises à jour est la plus haute est gardé (`best.pt`), et c'est lui que `dream eval` évalue : le choix ne regarde que le rêve. Le réglage automatique de l'entropie, envisagé avant cette lecture, est abandonné, faute de cause. Écarté aussi : séparer l'acteur et le critique en deux réseaux, qui doublerait le calcul sans traiter la surestimation.
+
+### Bilan de l'agent de Snake après D-045 (05/10/2026)
+
+Une nuit sur le MSI avec le critique de référence, l'écrêtage à 10 et le meilleur agent gardé : 14 272 mises à jour en 9 h (0,45 maj/s), aucun effondrement, points imaginés de +0,86 à +0,96 par trajectoire en fin de nuit. Meilleur agent selon le rêve : mise à jour 14 268. Évaluation sur les mêmes 100 graines :
+
+| Politique | Moyenne | Écart-type | IC 95 % |
+|---|---|---|---|
+| Aléatoire | −0,94 | 0,24 | [−0,98 ; −0,89] |
+| Heuristique | +49,33 | 14,20 | [+46,54 ; +52,02] |
+| Agent du rêve (mémoire glissante, retenue dans le rêve) | **+10,05** | 5,38 | [+9,03 ; +11,10] |
+| Agent, touche préférée (indicatif) | +14,11 | 6,13 | [+12,88 ; +15,29] |
+| Agent, dans le rêve (mêmes départs) | +14,51 | 24,43 | [+10,74 ; +20,08] |
+
+Dans le rêve, la mémoire glissante marque +14,51 contre +13,18 pour la mémoire continue. Courbe d'apprentissage réelle (20 parties par checkpoint) : +0,10 à 2 500, +1,45 à 5 000, +3,00 à 7 500, +6,75 à 10 000, +6,35 à 12 500, +10,75 à 14 272 : elle monte encore à l'arrêt, plus d'heures donneraient un meilleur agent.
+
+L'agent passe de −0,11 à **+10,05** pommes par partie : il mange réellement, environ cinq fois moins que l'heuristique, qui lit l'état interne du jeu. Les parades de D-045 sont la cause principale du progrès (la mémoire glissante n'apportait que +0,2). Deux constats pour la semaine 4. D'abord, le rêve surestime l'agent d'environ 4,5 pommes par partie, avec une dispersion bien plus grande que dans le vrai jeu (écart-type 24 contre 5) : certaines parties rêvées rapportent beaucoup plus que dans la réalité, piste directe pour l'analyse des exploits du rêve. Ensuite, jouer toujours la touche préférée fait maintenant mieux que le tirage (+14,11 contre +10,05), l'inverse du premier agent : la règle de D-036 reste la référence officielle, faute d'avoir fait ce choix avant de voir les résultats ; le choisir dans le rêve, comme la mémoire, serait légitime.
