@@ -36,6 +36,9 @@ class DreamGame(gym.Env):
 
     Params: ClassVar[type[GameParams]] = GameParams
     random_outcome_grid: ClassVar[tuple[int, int] | None] = None  # forme des issues de `random_outcome`
+    # Le jeu tire au hasard quand un point est marqué (Snake : la nouvelle pomme). Rêve et vrai jeu
+    # peuvent alors légitimement diverger, même avec les mêmes touches (D-025).
+    random_on_reward: ClassVar[bool] = False
     action_names: ClassVar[tuple[str, ...]]
     keymap: ClassVar[dict[str, int]]  # nom de touche Pygame -> action, pour `dream human`
 

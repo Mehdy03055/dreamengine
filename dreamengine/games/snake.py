@@ -154,6 +154,7 @@ class Snake(DreamGame):
         return len(vus) == int(serpent.sum())
 
     random_outcome_grid = (GRID, GRID)
+    random_on_reward = True  # la nouvelle pomme tombe au hasard
 
     @staticmethod
     def random_outcome(img: np.ndarray) -> int | None:
