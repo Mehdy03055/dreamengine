@@ -40,6 +40,11 @@ def _lignes_scores(res: dict[str, Any]) -> list[tuple[str, dict[str, Any], str]]
         ("agent du rêve", pol["agent"], SERIES[0]),
         ("agent, touche préférée", res["agent_touche_preferee"], TEXTE_2),
         ("agent, dans le rêve", res["agent_dans_le_reve"], SERIES[2]),
+        *(
+            [("touche préférée, dans le rêve", res["agent_dans_le_reve_preferee"], SERIES[4])]
+            if "agent_dans_le_reve_preferee" in res
+            else []
+        ),
     ]
 
 
@@ -127,22 +132,12 @@ def write_report(res: dict[str, Any], run_dir: Path) -> Path:
         )
     lignes += [
         "",
-        "« Touche préférée » : l'agent joue toujours sa touche la plus probable ; donné à titre indicatif (D-036).",
+        "« Touche préférée » : l'agent joue toujours sa touche la plus probable. Le tirage au sort reste la "
+        "politique officielle (D-036) ; le choix entre les deux fait dans le rêve est donné plus bas (D-048).",
         "",
         "![Scores](eval/scores.png)",
         "",
-        "## Mémoire de l'agent (D-044)",
-        "",
-        "L'agent n'a appris qu'avec 4 à 18 images en mémoire. Pour jouer des parties entières, deux mémoires "
-        "sont comparées **dans le rêve**, sur les mêmes départs : la mémoire retenue est celle qui y marque le "
-        "plus. Le vrai jeu n'intervient pas dans ce choix.",
-        "",
-        "| Mémoire | Score dans le rêve | IC 95 % |",
-        "|---|---|---|",
-        *[
-            f"| {_nom_memoire(int(m))}{_retenue(int(m) == res['memoire'])} | {r['moyenne']:+.2f} | {_ic(r)} |"
-            for m, r in res["reve_par_memoire"].items()
-        ],
+        *_section_choix(res),
         "",
         "## Rêve contre réalité",
         "",
@@ -153,6 +148,8 @@ def write_report(res: dict[str, Any], run_dir: Path) -> Path:
         "",
         _phrase_ecart(ecart),
         "",
+        *_ligne_preferee(res),
+        *_section_exploits(res),
         "## Courbe d'apprentissage réelle",
         "",
         *_section_courbe(res["courbe"]),
@@ -167,6 +164,99 @@ def write_report(res: dict[str, Any], run_dir: Path) -> Path:
     chemin = run_dir / "report.md"
     chemin.write_text("\n".join(lignes), encoding="utf-8")
     return chemin
+
+
+NOMS_POLITIQUE = {"tirage": "tirage au sort", "preferee": "touche préférée"}
+
+
+def _section_choix(res: dict[str, Any]) -> list[str]:
+    """Mémoire (D-044) et politique (D-048) comparées dans le rêve, sur les mêmes départs."""
+    lignes = [
+        "## Mémoire et politique choisies dans le rêve (D-044, D-048)",
+        "",
+        "L'agent n'a appris qu'avec 4 à 18 images en mémoire, en tirant ses touches au sort. Pour jouer des parties "
+        "entières, mémoires et politiques sont comparées **dans le rêve**, sur les mêmes départs ; le vrai jeu "
+        "n'intervient pas dans ce choix.",
+        "",
+        "| Politique | Mémoire | Score dans le rêve | IC 95 % |",
+        "|---|---|---|---|",
+    ]
+    if "reves" not in res:  # évaluation antérieure à D-048 : seule la mémoire était choisie
+        reves = [{"politique": "tirage", "memoire": int(m)} | r for m, r in res["reve_par_memoire"].items()]
+    else:
+        reves = res["reves"]
+    retenue = res.get("politique_retenue", "tirage")
+    m_retenue = res["memoire"] if retenue == "tirage" else res.get("memoire_preferee")
+    for r in reves:
+        marque = _retenue(r["politique"] == retenue and r["memoire"] == m_retenue)
+        lignes.append(
+            f"| {NOMS_POLITIQUE[r['politique']]}{marque} | {_nom_memoire(r['memoire'])} | "
+            f"{r['moyenne']:+.2f} | {_ic(r)} |"
+        )
+    return lignes
+
+
+def _ligne_preferee(res: dict[str, Any]) -> list[str]:
+    if "ecart_reve_reel_preferee" not in res:
+        return []
+    r, v, e = res["agent_dans_le_reve_preferee"], res["agent_touche_preferee"], res["ecart_reve_reel_preferee"]
+    return [
+        f"Avec la touche préférée : score rêvé {r['moyenne']:+.2f} {_ic(r)}, score réel {v['moyenne']:+.2f} {_ic(v)}, "
+        f"écart rêve − réel {e['moyenne']:+.2f} {_ic(e)}.",
+        "",
+    ]
+
+
+def _section_exploits(res: dict[str, Any]) -> list[str]:
+    """Exploits du rêve (§6.7) : points inventés et morts oubliées, à touches identiques."""
+    if "exploits" not in res:
+        return []
+    tx, clips = res["exploits"]["totaux"], res["exploits"]["clips"]
+    lignes = [
+        "## Exploits du rêve (§6.7)",
+        "",
+        f"L'agent joue {tx['parties']} parties dans le rêve ; ses touches sont rejouées dans le vrai jeu, "
+        "depuis la même première image. Les deux sont comparés pas à pas jusqu'à la fin de l'un d'eux ou au "
+        f"premier hasard tiré en cours de partie (atteint dans {tx['divergences']} sur {tx['parties']}), soit "
+        f"{tx['pas_comparables']:,} pas. Les événements sont appariés à un pas près.",
+        "",
+        "| Événement | Vrai jeu | Rêve | Concordants | Inventés par le rêve | Manqués par le rêve |",
+        "|---|---|---|---|---|---|",
+    ]
+    for cle, nom in (("points", "Points marqués"), ("fins", "Fins de partie")):
+        x = tx[cle]
+        lignes.append(
+            f"| {nom} | {x['vrais']} | {x['reves']} | {x['concordants']} | {x['inventes']} | {x['manques']} |"
+        )
+    lignes += [
+        "",
+        "Un **exploit** est un point inventé par le rêve, ou une mort qu'il oublie et qui laisse l'agent continuer à "
+        "marquer. GIF rêve (à gauche) | vrai jeu (à droite), autour de l'événement :",
+        "",
+        *(
+            [
+                f"- {c['nature'].replace('_', ' ')}, graine {c['graine']}, pas {c['pas']} : ![](eval/{c['fichier']})"
+                for c in clips
+            ]
+            or ["- aucun exploit trouvé."]
+        ),  # fmt: skip
+        "",
+    ]
+    u = res.get("un_pas")
+    if u:
+        lignes += [
+            f"**Pas à pas, sur de vraies parties de l'agent** ({u['transitions']:,} transitions) : le rêve prédit "
+            "chaque point et chaque fin à partir des 4 vraies images d'avant, sans dérive possible.",
+            "",
+            "| Événement | Vrais | Concordants | Fausses alertes | Oublis |",
+            "|---|---|---|---|---|",
+            *[
+                f"| {nom} | {u[c]['vrais']} | {u[c]['concordants']} | {u[c]['fausses_alertes']} | {u[c]['oublis']} |"
+                for c, nom in (("points", "Points marqués"), ("fins", "Fins de partie"))
+            ],
+            "",
+        ]
+    return lignes
 
 
 def _section_courbe(courbe: list[dict[str, Any]]) -> list[str]:

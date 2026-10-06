@@ -126,7 +126,25 @@ def test_evaluation_complete(run_evalue):
     assert res["agent_dans_le_reve"] == reves[str(res["memoire"])]
     assert res["gif_images"].shape[1:] == (64, 64, 3)
     sauve = json.loads((run / "eval" / "eval.json").read_text())
-    assert sauve["verdict"].keys() == {"ic_disjoints", "bat_le_hasard"}
+    assert sauve["verdict"].keys() == {"ic_disjoints", "bat_le_hasard", "ic_disjoints_preferee"}
+    # Politique choisie dans le rêve (D-048) : 2 politiques x 2 mémoires comparées.
+    assert {(r["politique"], r["memoire"]) for r in res["reves"]} == {
+        (p, m) for p in ("tirage", "preferee") for m in (0, 16)
+    }
+    meilleure = max(res["reves"], key=lambda r: r["moyenne"])
+    assert (
+        res["politique_retenue"] == meilleure["politique"]
+        or meilleure["moyenne"] == res["agent_dans_le_reve"]["moyenne"]
+    )
+    # Exploits du rêve (§6.7) et erreurs pas à pas sur les vraies parties de l'agent.
+    tx = res["exploits"]["totaux"]
+    assert tx["parties"] == 4 and tx["pas_comparables"] > 0
+    for cle in ("points", "fins"):
+        assert tx[cle]["concordants"] + tx[cle]["manques"] == tx[cle]["vrais"]
+        assert tx[cle]["concordants"] + tx[cle]["inventes"] == tx[cle]["reves"]
+    for clip in res["exploits"]["clips"]:
+        assert (run / "eval" / clip["fichier"]).exists() and "images" not in clip
+    assert res["un_pas"]["transitions"] > 0 and set(res["un_pas"]["points"]) >= {"fausses_alertes", "oublis"}
     assert "gif_images" not in sauve
     ecart = res["ecart_reve_reel"]
     attendu = np.mean(res["agent_dans_le_reve"]["scores"]) - np.mean(res["politiques"]["agent"]["scores"])
@@ -165,7 +183,7 @@ def test_commande_eval(petit_run, run_evalue, tmp_path):
     assert result.exit_code == 0, result.output
     assert "intervalles disjoints" in result.output and "agent dans le rêve" in result.output
     rapport = (run / "report.md").read_text()
-    for morceau in ("Critère d'acceptation", "Rêve contre réalité", "Mémoire de l'agent", "eval/courbe.png"):
+    for morceau in ("Critère d'acceptation", "Mémoire et politique", "Exploits du rêve", "eval/courbe.png"):
         assert morceau in rapport
     for fichier in ("scores.png", "courbe.png", "agent.gif", "eval.json"):
         assert (run / "eval" / fichier).exists(), fichier

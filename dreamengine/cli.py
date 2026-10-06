@@ -264,13 +264,17 @@ def evaluate(
     for col in ("politique", "moyenne", "écart-type", "IC 95 %"):
         table.add_column(col, justify="right")
     lignes = [*res["politiques"].items(), ("agent, touche préférée", res["agent_touche_preferee"])]
-    for nom, r in [*lignes, ("agent dans le rêve", res["agent_dans_le_reve"])]:
+    lignes += [("agent dans le rêve", res["agent_dans_le_reve"])]
+    lignes += [("touche préférée dans le rêve", res["agent_dans_le_reve_preferee"])]
+    for nom, r in lignes:
         table.add_row(
             nom, f"{r['moyenne']:+.2f}", f"{r['ecart_type']:.2f}", f"[{r['ic_bas']:+.2f} ; {r['ic_haut']:+.2f}]"
         )
     Console().print(table)
     verdict = "oui" if res["verdict"]["ic_disjoints"] else "non"
     typer.echo(f"Critère : l'agent bat le hasard avec des intervalles disjoints : {verdict}.")
+    retenue = "touche préférée" if res["politique_retenue"] == "preferee" else "tirage au sort"
+    typer.echo(f"Politique retenue dans le rêve (D-048) : {retenue}.")
     from dreamengine.eval.report import write_report
 
     typer.echo(f"Rapport : {write_report(res, run)}")

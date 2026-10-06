@@ -359,3 +359,7 @@ Le choix entre tirage au sort et touche préférée est fait dans le rêve, comm
 ### D-049 : l'habillage décoratif en bonus seulement
 
 Un rendu plus joli, à l'affichage seulement (D-021), ne sera fait qu'après le critère : il est cosmétique, et le pixel art actuel est lisible.
+
+### D-050 : comment les exploits du rêve sont mesurés
+
+Deux mesures complémentaires, faites par `dream eval` avec la politique officielle de l'agent. **À touches identiques** : l'agent joue dans le rêve, ses touches sont rejouées dans le vrai jeu depuis la même première image, et les points et fins de partie des deux côtés sont comparés pas à pas, appariés à un pas près (une image rêvée un peu floue peut décaler un événement d'un pas). La comparaison s'arrête à la fin de l'une des deux parties, ou au premier hasard tiré en cours de partie (Snake : la nouvelle pomme, D-025) ; Breakout ne tirant au hasard qu'au départ, ses parties restent comparables jusqu'au bout. Un point inventé par le rêve, ou une mort qu'il oublie, est un exploit, gardé en GIF rêve | vrai jeu. **Pas à pas, sur les vraies parties de l'agent** : le rêve prédit chaque point et chaque fin à partir des 4 vraies images d'avant ; cette mesure isole l'erreur de prédiction, sans dérive possible, là où l'agent joue réellement. Écarté : comparer les parties entières, qui confondrait les exploits avec la divergence légitime due au hasard.
