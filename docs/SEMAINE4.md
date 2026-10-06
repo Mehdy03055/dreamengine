@@ -1,6 +1,6 @@
 # Semaine 4 : plan détaillé
 
-> **Statut : proposition, à valider par Mohamed avant tout code.**
+> **Statut : validé par Mohamed le 06/10/2026** (réponses aux questions A à D : D-046 à D-049).
 > Découle de [`PLAN.md`](PLAN.md) (étapes 4.1 à 4.6), du cahier des charges (§6.5, §6.7, §7) et des bilans de la semaine 3 dans [`DECISIONS.md`](DECISIONS.md).
 
 **Critère d'acceptation (cahier des charges, §7) :** une personne extérieure installe le projet et lance `dream play` en moins de 10 minutes en suivant le README.

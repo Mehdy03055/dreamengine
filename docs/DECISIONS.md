@@ -337,3 +337,25 @@ Dans le rêve, la mémoire glissante marque +16,45 contre +11,30 pour la mémoir
 **Critère de la semaine 3 atteint pour Breakout**, et donc pour les deux jeux. L'agent casse en moyenne 19 briques sur 32, deux tiers du score de l'heuristique ; en jouant toujours sa touche préférée, il en casse 26, presque autant qu'elle. Contrairement à Snake, le rêve sous-estime ici l'agent (+16,45 contre +18,94) : le sens de l'écart rêve / réalité dépend du jeu, constat central pour l'analyse de la semaine 4. Dans les deux jeux, la touche préférée bat le tirage au sort : choisir cette règle dans le rêve, comme la mémoire (D-044), est la première amélioration à proposer. Le plateau de Breakout s'explique probablement par l'horizon de 15 pas, plus court que l'aller-retour de la balle (environ 30 pas) : l'agent ne voit souvent pas, dans le rêve, la brique que rapporte un bon renvoi.
 
 **Semaine 3 terminée** : `dream agent` et `dream eval` fonctionnent sur les deux jeux, l'agent entraîné uniquement dans le rêve bat nettement le hasard dans le vrai jeu (Snake : +10,05 contre −0,94 ; Breakout : +18,94 contre +0,26), et le test « rêve pur » garantit qu'il n'a jamais touché au vrai jeu pendant son apprentissage.
+
+---
+
+## Semaine 4 : analyse, démo, finition
+
+Plan détaillé validé par Mohamed le 06/10/2026 (`docs/SEMAINE4.md`), avec les réponses suivantes à ses questions A à D.
+
+### D-046 : dépôt public en fin de semaine, poids publiés dans une release GitHub
+
+Une personne extérieure ne peut ni cloner un dépôt privé ni y télécharger des fichiers. Le dépôt sera rendu public à la fin de la semaine (licence MIT, D-013), et les poids pré-entraînés de chaque jeu publiés comme fichiers d'une release GitHub : gratuit, sans compte supplémentaire, et versionné avec le code. Écarté : Hugging Face, qui demande un compte de plus ; Git LFS, dont les quotas gratuits sont faibles.
+
+### D-047 : le test d'installation par une personne extérieure, à défaut sur une installation vierge
+
+Le critère parle d'une personne extérieure : si possible, quelqu'un d'autre suit le README sur son propre ordinateur, chronomètre et note chaque blocage. À défaut, Mohamed le fait sur une distribution WSL neuve, sans rien sauter. Un premier test est fait au préalable dans un environnement vierge sans carte graphique, pour corriger les blocages évidents.
+
+### D-048 : la politique de l'agent choisie dans le rêve, l'horizon de 30 pas en bonus
+
+Le choix entre tirage au sort et touche préférée est fait dans le rêve, comme celui de la mémoire (D-044), sans réentraîner ; le score officiel de D-036 reste affiché. L'horizon de 30 pas pour Breakout ne sera essayé qu'une fois le critère de la semaine atteint.
+
+### D-049 : l'habillage décoratif en bonus seulement
+
+Un rendu plus joli, à l'affichage seulement (D-021), ne sera fait qu'après le critère : il est cosmétique, et le pixel art actuel est lisible.
