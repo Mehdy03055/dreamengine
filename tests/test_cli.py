@@ -4,10 +4,10 @@ from dreamengine.cli import app
 
 runner = CliRunner()
 
-COMMANDES = ["human", "record", "train", "play", "agent", "eval", "compare"]
+COMMANDES = ["human", "record", "train", "play", "agent", "eval", "compare", "export", "download"]
 
 
-def test_help_liste_les_sept_commandes():
+def test_help_liste_toutes_les_commandes():
     result = runner.invoke(app, ["--help"])
     assert result.exit_code == 0
     for commande in COMMANDES:

@@ -175,6 +175,8 @@ def train_reward_end(
     step = 0
     if ckpt_path.exists() and not restart:
         ckpt = torch.load(ckpt_path, map_location=device, weights_only=False)
+        if "opt" not in ckpt:
+            raise ValueError(f"{ckpt_path} vient de poids téléchargés : impossible de reprendre, ajouter --restart")
         model.load_state_dict(ckpt["model"])
         opt.load_state_dict(ckpt["opt"])
         sched.load_state_dict(ckpt["sched"])

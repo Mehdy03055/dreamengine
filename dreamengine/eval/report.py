@@ -93,7 +93,8 @@ def write_report(res: dict[str, Any], run_dir: Path) -> Path:
     out = run_dir / "eval"
     out.mkdir(parents=True, exist_ok=True)
     plot_scores(res, out / "scores.png")
-    plot_courbe(res, out / "courbe.png")
+    if res["courbe"]:
+        plot_courbe(res, out / "courbe.png")
     if res.get("gif_images") is not None:
         save_gif(list(res["gif_images"]), out / "agent.gif", fps=10)
     agent_json = run_dir / "agent" / "agent.json"
@@ -154,14 +155,7 @@ def write_report(res: dict[str, Any], run_dir: Path) -> Path:
         "",
         "## Courbe d'apprentissage réelle",
         "",
-        "Chaque checkpoint gardé pendant l'apprentissage est rejoué dans le vrai jeu après coup : "
-        "l'apprentissage, lui, n'a jamais touché au vrai jeu.",
-        "",
-        "| Mises à jour | Moyenne | IC 95 % |",
-        "|---|---|---|",
-        *[f"| {p['maj']:,} | {p['moyenne']:+.2f} | {_ic(p)} |" for p in res["courbe"]],
-        "",
-        "![Courbe d'apprentissage](eval/courbe.png)",
+        *_section_courbe(res["courbe"]),
         "",
         "## Une partie de l'agent dans le vrai jeu",
         "",
@@ -173,6 +167,21 @@ def write_report(res: dict[str, Any], run_dir: Path) -> Path:
     chemin = run_dir / "report.md"
     chemin.write_text("\n".join(lignes), encoding="utf-8")
     return chemin
+
+
+def _section_courbe(courbe: list[dict[str, Any]]) -> list[str]:
+    if not courbe:
+        return ["Pas de checkpoints gardés (poids téléchargés) : la courbe n'est pas disponible."]
+    return [
+        "Chaque checkpoint gardé pendant l'apprentissage est rejoué dans le vrai jeu après coup : "
+        "l'apprentissage, lui, n'a jamais touché au vrai jeu.",
+        "",
+        "| Mises à jour | Moyenne | IC 95 % |",
+        "|---|---|---|",
+        *[f"| {p['maj']:,} | {p['moyenne']:+.2f} | {_ic(p)} |" for p in courbe],
+        "",
+        "![Courbe d'apprentissage](eval/courbe.png)",
+    ]
 
 
 def _source(source: str) -> str:

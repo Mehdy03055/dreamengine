@@ -22,3 +22,6 @@ data/raw/
 .DS_Store
 .vscode/
 .idea/
+
+# Archives de poids à publier (dream export)
+dist/

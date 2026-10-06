@@ -176,23 +176,28 @@ def play(
 ) -> None:
     """Jouer dans le navigateur : chaque image est générée par le world model, sans moteur de jeu.
 
-    Il faut d'abord `dream train`. Ouvrir ensuite l'adresse affichée dans le navigateur
-    (sous WSL, le navigateur Windows y accède directement). Ctrl-C pour arrêter.
+    Il faut un world model : `dream download` (poids pré-entraînés, quelques minutes) ou `dream train`
+    (une nuit). Ouvrir ensuite l'adresse affichée dans le navigateur (sous WSL, le navigateur Windows y
+    accède directement). Ctrl-C pour arrêter.
     """
     import uvicorn
 
     from dreamengine.data.storage import EpisodeIndex
     from dreamengine.device import pick_device
-    from dreamengine.play.server import DreamSession, create_app
+    from dreamengine.games.registry import make
+    from dreamengine.play.server import DreamSession, create_app, departs_donnees, departs_jeu
     from dreamengine.world_model.dream import DreamEnv
 
     cfg, env = _charger(game, config)
     if not (runs_dir / game / "world_model" / "checkpoint.pt").exists():
         raise typer.BadParameter(
-            f"pas de world model dans {runs_dir / game} : lancer d'abord dream train --game {game}"
+            f"pas de world model dans {runs_dir / game} : lancer d'abord dream download --game {game} "
+            f"(ou dream train --game {game})"
         )
     dream = DreamEnv.from_run(runs_dir / game, pick_device(device), compile=True)
-    session = DreamSession(dream, EpisodeIndex.load(runs_dir / game / "data", game), env.action_space.n)
+    index = EpisodeIndex.load(runs_dir / game / "data", game)
+    depart = departs_donnees(index) if index.episodes else departs_jeu(lambda: make(cfg.game.name, cfg.game.params))
+    session = DreamSession(dream, depart, env.action_space.n)
     application = create_app(session, game, list(env.action_names), dict(env.keymap), cfg.play.fps)
     port = port or cfg.play.port
     typer.echo(f"Rêve de {game} prêt : ouvre http://localhost:{port} dans ton navigateur (Ctrl-C pour arrêter).")
@@ -269,6 +274,64 @@ def evaluate(
     from dreamengine.eval.report import write_report
 
     typer.echo(f"Rapport : {write_report(res, run)}")
+
+
+@app.command()
+def export(
+    game: str = GameOption,
+    config: Path | None = ConfigOption,
+    runs_dir: Path = RunsOption,
+    out: Path = typer.Option(Path("dist"), help="Dossier où écrire l'archive."),
+) -> None:
+    """Rassembler les poids entraînés d'un jeu dans une archive à publier (world model, récompense/fin, agent).
+
+    Seuls les poids utiles pour jouer et évaluer sont gardés : ni optimiseur, ni données.
+    """
+    from dreamengine.export import exporter
+
+    _charger(game, config)
+    try:
+        info = exporter(runs_dir / game, out / f"{game}.tar.gz")
+    except FileNotFoundError as e:
+        raise typer.BadParameter(str(e), param_hint="--runs-dir") from None
+    typer.echo(f"Archive : {info['archive']} ({info['octets'] / 1e6:.1f} Mo), fichiers : {', '.join(info['fichiers'])}")
+    typer.echo(f"SHA-256 : {info['sha256']}")
+
+
+@app.command()
+def download(
+    game: str = GameOption,
+    config: Path | None = ConfigOption,
+    runs_dir: Path = RunsOption,
+    force: bool = typer.Option(False, help="Remplacer un world model déjà présent."),
+) -> None:
+    """Télécharger les poids pré-entraînés d'un jeu, pour jouer sans rien entraîner (quelques dizaines de Mo).
+
+    L'empreinte SHA-256 du fichier est vérifiée avant de l'installer dans runs/<jeu>/.
+    """
+    from rich.progress import BarColumn, DownloadColumn, Progress, TextColumn
+
+    from dreamengine.export import deja_installe, telecharger
+
+    cfg, _ = _charger(game, config)
+    if not (cfg.weights.url and cfg.weights.sha256):
+        raise typer.BadParameter(f"pas encore de poids publiés pour {game} (section weights de la config)")
+    if deja_installe(runs_dir / game) and not force:
+        raise typer.BadParameter(
+            f"un world model existe déjà dans {runs_dir / game} : ajouter --force pour le remplacer"
+        )
+    with Progress(TextColumn("Téléchargement"), BarColumn(), DownloadColumn()) as barre:
+        tache = barre.add_task("poids", total=None)
+
+        def avancer(recu: int, total: int | None) -> None:
+            barre.update(tache, completed=recu, total=total)
+
+        try:
+            noms = telecharger(cfg.weights.url, cfg.weights.sha256, runs_dir / game, avancer)
+        except ValueError as e:
+            raise typer.BadParameter(str(e)) from None
+    typer.echo(f"Poids installés dans {runs_dir / game} : {', '.join(noms)}")
+    typer.echo(f"Pour jouer : uv run dream play --game {game}")
 
 
 @app.command()

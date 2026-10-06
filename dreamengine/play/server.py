@@ -2,7 +2,8 @@
 
 Le navigateur envoie l'action courante ; le serveur fait avancer le rêve d'un pas et renvoie l'image
 générée en PNG, précédée d'un message JSON (score prédit, fin prédite, vitesse de génération).
-Une partie commence sur les 4 premières images d'un vrai épisode de validation tiré au hasard.
+Une partie commence sur les 4 premières images d'un vrai épisode de validation tiré au hasard ; sans
+données de collecte (poids téléchargés), sur la première image d'une vraie partie, répétée (D-015).
 """
 
 from __future__ import annotations
@@ -10,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import io
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -32,23 +34,44 @@ def png(image: np.ndarray) -> bytes:
     return tampon.getvalue()
 
 
-class DreamSession:
-    """Une partie dans le rêve : départ sur un vrai épisode, score cumulé prédit, fin prédite."""
+Depart = Callable[[np.random.Generator], tuple[np.ndarray, np.ndarray]]  # -> images (4, H, W, 3), touches (3,)
 
-    def __init__(self, env: DreamEnv, index: EpisodeIndex, n_actions: int, seed: int | None = None) -> None:
-        self.env, self.index, self.n_actions = env, index, n_actions
-        self.departs = [e for e in index.entries("val") if e["length"] >= 3] or [
-            e for e in index.entries() if e["length"] >= 3
-        ]
-        if not self.departs:
-            raise ValueError("aucun épisode d'au moins 3 transitions pour démarrer le rêve")
+
+def departs_donnees(index: EpisodeIndex) -> Depart:
+    """Départs sur les 4 premières images d'un vrai épisode (de validation si possible)."""
+    departs = [e for e in index.entries("val") if e["length"] >= 3] or [e for e in index.entries() if e["length"] >= 3]
+    if not departs:
+        raise ValueError("aucun épisode d'au moins 3 transitions pour démarrer le rêve")
+
+    def depart(rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray]:
+        ep = index.load_episode(departs[int(rng.integers(len(departs)))])
+        return ep.frames[:4], ep.actions[:3].astype(np.int64)
+
+    return depart
+
+
+def departs_jeu(make_env: Callable[[], Any]) -> Depart:
+    """Départs sans données : la première image d'une vraie partie, répétée, avec la touche « rien »."""
+    env = make_env()
+
+    def depart(rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray]:
+        premiere = env.reset(seed=int(rng.integers(2**31 - 1)))[0]
+        return np.repeat(premiere[None], 4, axis=0), np.zeros(3, dtype=np.int64)
+
+    return depart
+
+
+class DreamSession:
+    """Une partie dans le rêve : départ sur une vraie image, score cumulé prédit, fin prédite."""
+
+    def __init__(self, env: DreamEnv, depart: Depart, n_actions: int, seed: int | None = None) -> None:
+        self.env, self.depart, self.n_actions = env, depart, n_actions
         self.rng = np.random.default_rng(seed)
         self.score, self.pas, self.fin, self.fps = 0, 0, False, None
 
     def reset(self) -> np.ndarray:
-        entree = self.departs[int(self.rng.integers(len(self.departs)))]
-        ep = self.index.load_episode(entree)
-        image = self.env.reset(ep.frames[None, :4], ep.actions[None, :3].astype(np.int64))
+        images, touches = self.depart(self.rng)
+        image = self.env.reset(images[None], touches[None])
         self.score, self.pas, self.fin = 0, 0, False
         return image[0].cpu().numpy()
 

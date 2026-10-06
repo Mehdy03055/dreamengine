@@ -135,6 +135,8 @@ def train_world_model(
     step = 0
     if ckpt_path.exists() and not restart:
         ckpt = torch.load(ckpt_path, map_location=device, weights_only=False)
+        if "opt" not in ckpt:
+            raise ValueError(f"{ckpt_path} vient de poids téléchargés : impossible de reprendre, ajouter --restart")
         denoiser.load_state_dict(ckpt["model"])
         ema.load_state_dict(ckpt["ema"])
         opt.load_state_dict(ckpt["opt"])

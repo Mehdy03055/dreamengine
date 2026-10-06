@@ -10,7 +10,7 @@ from typer.testing import CliRunner
 from dreamengine.cli import app as cli
 from dreamengine.config import DiffusionSection
 from dreamengine.data.storage import EpisodeIndex
-from dreamengine.play.server import DreamSession, create_app
+from dreamengine.play.server import DreamSession, create_app, departs_donnees, departs_jeu
 from dreamengine.world_model.diffusion import Denoiser
 from dreamengine.world_model.dream import DreamEnv
 from dreamengine.world_model.reward_end import RewardEndModel
@@ -25,7 +25,9 @@ def client(tmp_path_factory):
     torch.manual_seed(0)
     denoiser = Denoiser(DenoiserNet(5, channels=[8, 8], depths=[1, 1], cond=16), DiffusionSection())
     env = DreamEnv(denoiser, RewardEndModel(5, [8, 8], [1, 1], 16, 32), torch.device("cpu"))
-    session = DreamSession(env, EpisodeIndex.load(runs / "snake" / "data", "snake"), n_actions=5, seed=0)
+    session = DreamSession(
+        env, departs_donnees(EpisodeIndex.load(runs / "snake" / "data", "snake")), n_actions=5, seed=0
+    )
     keymap = {"up": 1, "down": 2, "left": 3, "right": 4}
     return TestClient(create_app(session, "snake", ["rien", "haut", "bas", "gauche", "droite"], keymap, fps=7))
 
@@ -66,3 +68,14 @@ def test_messages_invalides(client):
 def test_commande_sans_modele(tmp_path):
     result = CliRunner().invoke(cli, ["play", "--game", "snake", "--runs-dir", str(tmp_path)])
     assert result.exit_code != 0 and "dream train" in result.output
+
+
+def test_depart_sans_donnees_sur_la_premiere_image_d_une_vraie_partie():
+    from dreamengine.games.registry import make
+
+    depart = departs_jeu(lambda: make("snake"))
+    images, touches = depart(np.random.default_rng(0))
+    assert images.shape == (4, 64, 64, 3) and touches.tolist() == [0, 0, 0]
+    assert all(np.array_equal(images[0], images[k]) for k in range(4))
+    autre, _ = depart(np.random.default_rng(1))
+    assert not np.array_equal(images[0], autre[0])  # une partie différente à chaque graine

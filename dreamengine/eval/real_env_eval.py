@@ -166,7 +166,7 @@ def _nom_memoire(m: int) -> str:
 def checkpoints_gardes(agent_dir: Path) -> list[Path]:
     """Checkpoints gardés pendant l'apprentissage, plus le dernier s'il n'en fait pas partie."""
     gardes = sorted((agent_dir / GARDES).glob("agent_*.pt"))
-    return gardes + [agent_dir / CHECKPOINT]
+    return [c for c in [*gardes, agent_dir / CHECKPOINT] if c.exists()]  # poids téléchargés : pas de courbe
 
 
 def evaluate_agent(

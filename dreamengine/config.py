@@ -187,6 +187,13 @@ class EvalSection(StrictModel):
     )
 
 
+class WeightsSection(StrictModel):
+    """Poids pré-entraînés publiés (D-046) : `dream download` les télécharge et vérifie leur empreinte."""
+
+    url: str | None = Field(None, description="Adresse de l'archive (release GitHub).")
+    sha256: str | None = Field(None, description="Empreinte SHA-256 attendue de l'archive.")
+
+
 class Config(StrictModel):
     game: GameSection
     collect: CollectSection = Field(default_factory=CollectSection)
@@ -199,6 +206,7 @@ class Config(StrictModel):
     play: PlaySection = Field(default_factory=PlaySection)
     agent: AgentSection = Field(default_factory=AgentSection)
     eval: EvalSection = Field(default_factory=EvalSection)
+    weights: WeightsSection = Field(default_factory=WeightsSection)
 
 
 def load_config(path: Path) -> Config:
