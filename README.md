@@ -8,10 +8,10 @@ DreamEngine transforme un jeu 2D simple en un monde entièrement simulé par un 
 
 ## Statut
 
-Semaine 2 terminée : les world models de Snake et de Breakout rêvent de façon cohérente sur 200 pas, à plus de 40 images/s, et Snake se joue dans le navigateur (`dream play`). Semaine 3 en cours : `dream agent` (apprentissage uniquement dans le rêve) et `dream eval` (évaluation dans le vrai jeu) sont prêts, les entraînements tournent sur le PC cible.
+Semaine 3 terminée. Les world models de Snake et de Breakout rêvent de façon cohérente sur 200 pas, à plus de 40 images/s, et Snake se joue dans le navigateur (`dream play`). Un agent entraîné **uniquement dans le rêve** bat nettement le hasard dans le vrai jeu, sur 100 parties à graines fixes : Snake +10,1 pommes par partie (hasard −0,9, heuristique +49,3), Breakout +18,9 briques sur 32 (hasard +0,3, heuristique +28,4). Semaine 4 : analyse des écarts entre rêve et réalité, mode `dream compare`, rapport final.
 
 - [`docs/CAHIER_DES_CHARGES.pdf`](docs/CAHIER_DES_CHARGES.pdf) : le cahier des charges (source de vérité)
-- [`docs/PLAN.md`](docs/PLAN.md) : le plan de réalisation ; [`docs/SEMAINE3.md`](docs/SEMAINE3.md) : le plan détaillé de la semaine en cours
+- [`docs/PLAN.md`](docs/PLAN.md) : le plan de réalisation ; [`docs/SEMAINE3.md`](docs/SEMAINE3.md) : le plan détaillé de la dernière semaine terminée
 - [`docs/DECISIONS.md`](docs/DECISIONS.md) : chaque choix de conception, expliqué
 - [`docs/GUIDE_DREAMENGINE.pdf`](docs/GUIDE_DREAMENGINE.pdf) : guide pour comprendre le projet et ses concepts
 

@@ -319,3 +319,21 @@ Une nuit sur le MSI avec le critique de référence, l'écrêtage à 10 et le me
 Dans le rêve, la mémoire glissante marque +14,51 contre +13,18 pour la mémoire continue. Courbe d'apprentissage réelle (20 parties par checkpoint) : +0,10 à 2 500, +1,45 à 5 000, +3,00 à 7 500, +6,75 à 10 000, +6,35 à 12 500, +10,75 à 14 272 : elle monte encore à l'arrêt, plus d'heures donneraient un meilleur agent.
 
 L'agent passe de −0,11 à **+10,05** pommes par partie : il mange réellement, environ cinq fois moins que l'heuristique, qui lit l'état interne du jeu. Les parades de D-045 sont la cause principale du progrès (la mémoire glissante n'apportait que +0,2). Deux constats pour la semaine 4. D'abord, le rêve surestime l'agent d'environ 4,5 pommes par partie, avec une dispersion bien plus grande que dans le vrai jeu (écart-type 24 contre 5) : certaines parties rêvées rapportent beaucoup plus que dans la réalité, piste directe pour l'analyse des exploits du rêve. Ensuite, jouer toujours la touche préférée fait maintenant mieux que le tirage (+14,11 contre +10,05), l'inverse du premier agent : la règle de D-036 reste la référence officielle, faute d'avoir fait ce choix avant de voir les résultats ; le choisir dans le rêve, comme la mémoire, serait légitime.
+
+### Bilan de l'agent de Breakout (06/10/2026)
+
+Une nuit sur le MSI avec les réglages de D-045 : 20 448 mises à jour en 9 h (0,63 maj/s), aucun effondrement, mais un plateau dès ~8 000 mises à jour (points imaginés vers +0,30 par trajectoire de 15 pas). Meilleur agent selon le rêve : mise à jour 7 897. Évaluation sur 100 graines fixes (32 briques au maximum) :
+
+| Politique | Moyenne | Écart-type | IC 95 % |
+|---|---|---|---|
+| Aléatoire | +0,26 | 0,46 | [+0,18 ; +0,35] |
+| Heuristique | +28,42 | 3,29 | [+27,77 ; +29,06] |
+| Agent du rêve (mémoire glissante, retenue dans le rêve) | **+18,94** | 10,90 | [+16,80 ; +21,04] |
+| Agent, touche préférée (indicatif) | +26,32 | 7,53 | [+24,79 ; +27,72] |
+| Agent, dans le rêve (mêmes départs) | +16,45 | 9,83 | [+14,56 ; +18,38] |
+
+Dans le rêve, la mémoire glissante marque +16,45 contre +11,30 pour la mémoire continue. Courbe réelle (20 parties par checkpoint) : +0,60 à 2 500, +10,45 à 5 000, +20,45 à 7 500, puis un plateau entre +15 et +23 jusqu'à 20 448, cohérent avec le plateau vu dans le rêve.
+
+**Critère de la semaine 3 atteint pour Breakout**, et donc pour les deux jeux. L'agent casse en moyenne 19 briques sur 32, deux tiers du score de l'heuristique ; en jouant toujours sa touche préférée, il en casse 26, presque autant qu'elle. Contrairement à Snake, le rêve sous-estime ici l'agent (+16,45 contre +18,94) : le sens de l'écart rêve / réalité dépend du jeu, constat central pour l'analyse de la semaine 4. Dans les deux jeux, la touche préférée bat le tirage au sort : choisir cette règle dans le rêve, comme la mémoire (D-044), est la première amélioration à proposer. Le plateau de Breakout s'explique probablement par l'horizon de 15 pas, plus court que l'aller-retour de la balle (environ 30 pas) : l'agent ne voit souvent pas, dans le rêve, la brique que rapporte un bon renvoi.
+
+**Semaine 3 terminée** : `dream agent` et `dream eval` fonctionnent sur les deux jeux, l'agent entraîné uniquement dans le rêve bat nettement le hasard dans le vrai jeu (Snake : +10,05 contre −0,94 ; Breakout : +18,94 contre +0,26), et le test « rêve pur » garantit qu'il n'a jamais touché au vrai jeu pendant son apprentissage.
