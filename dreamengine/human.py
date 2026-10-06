@@ -28,8 +28,8 @@ def _action_clavier(game: DreamGame, appui: int | None) -> int:
     return 0
 
 
-def save_gif(frames: list[np.ndarray], path: Path, fps: int) -> None:
-    images = [Image.fromarray(np.kron(f, np.ones((GIF_SCALE, GIF_SCALE, 1), dtype=np.uint8))) for f in frames]
+def save_gif(frames: list[np.ndarray], path: Path, fps: int, scale: int = GIF_SCALE) -> None:
+    images = [Image.fromarray(np.kron(f, np.ones((scale, scale, 1), dtype=np.uint8))) for f in frames]
     path.parent.mkdir(parents=True, exist_ok=True)
     images[0].save(path, save_all=True, append_images=images[1:], duration=round(1000 / fps), loop=0)
 

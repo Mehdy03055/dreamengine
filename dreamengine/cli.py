@@ -19,11 +19,6 @@ ConfigOption = typer.Option(None, "--config", "-c", help="Fichier YAML de config
 RunsOption = typer.Option(Path("runs"), "--runs-dir", help="Dossier des sorties (données, checkpoints, rapports).")
 
 
-def _pas_encore(semaine: int) -> None:
-    typer.echo(f"Cette commande sera disponible en semaine {semaine} (voir docs/PLAN.md).", err=True)
-    raise typer.Exit(code=2)
-
-
 def _charger(game: str, config: Path | None):
     from dreamengine.config import config_path, load_config
     from dreamengine.games.registry import make
@@ -339,6 +334,78 @@ def download(
 
 
 @app.command()
-def compare(game: str = GameOption) -> None:
-    """Afficher côte à côte le rêve et le vrai jeu recevant les mêmes actions."""
-    _pas_encore(4)
+def compare(
+    game: str = GameOption,
+    config: Path | None = ConfigOption,
+    runs_dir: Path = RunsOption,
+    agent: bool = typer.Option(False, "--agent", help="L'agent joue à ta place (il regarde le vrai jeu)."),
+    gif: Path | None = typer.Option(None, help="Enregistrer une partie dans ce GIF, sans navigateur."),
+    steps: int = typer.Option(300, min=1, help="Pas enregistrés dans le GIF."),
+    seed: int | None = typer.Option(None, help="Graine de la première partie (aléatoire par défaut)."),
+    port: int | None = typer.Option(None, help="Port du serveur local (défaut : config, 8000)."),
+    device: str | None = typer.Option(None, help="cuda, mps ou cpu (défaut : le meilleur disponible)."),
+) -> None:
+    """Le rêve et le vrai jeu côte à côte, avec les mêmes touches : la démo principale du projet (§6.5).
+
+    Les deux partent des mêmes 4 vraies images. Tu joues au clavier dans le navigateur, ou --agent fait
+    jouer l'agent ; --gif enregistre une partie de l'agent dans un fichier, sans navigateur.
+    """
+    import json
+
+    from dreamengine.device import pick_device
+    from dreamengine.games.registry import make
+    from dreamengine.play.server import CompareSession, create_app
+    from dreamengine.world_model.dream import DreamEnv
+
+    cfg, env = _charger(game, config)
+    run = runs_dir / game
+    if not (run / "world_model" / "checkpoint.pt").exists():
+        raise typer.BadParameter(f"pas de world model dans {run} : lancer d'abord dream download --game {game}")
+    dev = pick_device(device)
+    acteur, memoire, greedy = None, 0, False
+    if agent or gif is not None:
+        from dreamengine.agent.train import MEILLEUR, load_agent
+
+        chemin = run / "agent" / MEILLEUR
+        if not chemin.exists():
+            chemin = run / "agent" / "checkpoint.pt"
+        if not chemin.exists():
+            raise typer.BadParameter(f"pas d'agent dans {run} : lancer d'abord dream download ou dream agent")
+        acteur, _ = load_agent(chemin, dev)
+        resultats = run / "eval" / "eval.json"
+        if resultats.exists():  # la politique et la mémoire retenues dans le rêve (D-044, D-048)
+            r = json.loads(resultats.read_text())
+            greedy = r.get("politique_retenue") == "preferee"
+            memoire = r.get("memoire_preferee", 0) if greedy else r.get("memoire", 0)
+    dream = DreamEnv.from_run(run, dev, compile=dev.type == "cuda" and gif is None)
+    session = CompareSession(
+        dream, lambda: make(cfg.game.name, cfg.game.params), env.action_space.n, acteur, memoire, greedy, seed
+    )
+    if gif is not None:
+        from dreamengine.eval.compare import enregistrer_demo
+        from dreamengine.human import save_gif
+
+        images = enregistrer_demo(session, steps)
+        save_gif(images, gif, fps=cfg.play.fps, scale=1)  # déjà agrandies, avec les scores
+        etat = session.etat()
+        typer.echo(
+            f"GIF enregistré : {gif} ({len(images)} images ; score rêvé {etat['score_reve']}, "
+            f"vrai {etat['score_vrai']})"
+        )
+        return
+    import uvicorn
+
+    application = create_app(
+        session,
+        game,
+        list(env.action_names),
+        dict(env.keymap),
+        cfg.play.fps,
+        page_html="compare.html",
+        agent=acteur is not None,
+    )
+    port = port or cfg.play.port
+    typer.echo(
+        f"Rêve et vrai jeu de {game} prêts : ouvre http://localhost:{port} dans ton navigateur (Ctrl-C pour arrêter)."
+    )
+    uvicorn.run(application, host="127.0.0.1", port=port, log_level="warning")

@@ -92,18 +92,94 @@ class DreamSession:
         return {"score": self.score, "pas": self.pas, "fin": self.fin, "fps_generation": self.fps}
 
 
-def create_app(session: DreamSession, game: str, action_names: list[str], keymap: dict[str, int], fps: int):
+class CompareSession:
+    """`dream compare` : le rêve et le vrai jeu côte à côte, avec les mêmes touches (§6.5).
+
+    Les deux partent des mêmes 4 vraies images (D-051). Les touches viennent du joueur, ou de l'agent
+    s'il est fourni : il regarde alors le vrai jeu, et le rêve reçoit les mêmes touches que lui.
+    """
+
+    def __init__(self, dream: DreamEnv, make_env: Callable[[], Any], n_actions: int, agent=None,
+                 memoire: int = 0, greedy: bool = True, seed: int | None = None) -> None:  # fmt: skip
+        self.dream, self.make_env, self.n_actions = dream, make_env, n_actions
+        self.agent, self.memoire, self.greedy = agent, memoire, greedy
+        self.rng = np.random.default_rng(seed)
+        self.fps = None
+
+    def reset(self) -> tuple[np.ndarray, np.ndarray]:
+        import torch
+
+        from dreamengine.agent.actor_critic import Joueur
+        from dreamengine.eval.compare import Comparaison
+        from dreamengine.world_model.diffusion import to_unit
+
+        self.graine = int(self.rng.integers(2**31 - 1))
+        self.comp = Comparaison(self.dream, self.make_env, [self.graine])
+        reve, vrai = self.comp.reset()
+        if self.agent is not None:
+            self.joueur = Joueur(self.agent, self.memoire)
+            contexte = torch.from_numpy(self.comp.contexte[:, :3]).to(self.dream.device)
+            self.joueur.debut(to_unit(contexte.permute(0, 1, 4, 2, 3)))
+            self.tirage = np.random.default_rng(self.graine)
+        return reve[0], vrai[0]
+
+    def _action_agent(self) -> int:
+        import torch
+
+        from dreamengine.world_model.diffusion import to_unit
+
+        obs = to_unit(torch.from_numpy(self.comp.vrai).to(self.dream.device).permute(0, 3, 1, 2))
+        logits = self.joueur.logits(obs)[0]
+        if self.greedy:
+            return int(logits.argmax())
+        probas = logits.double().softmax(-1).cpu().numpy()
+        return int(self.tirage.choice(len(probas), p=probas / probas.sum()))
+
+    def step(self, action: int) -> tuple[np.ndarray, np.ndarray]:
+        if self.agent is not None:
+            action = self._action_agent()
+        if not 0 <= action < self.n_actions:
+            raise ValueError(f"action invalide : {action}")
+        debut = time.perf_counter()
+        pas = self.comp.step([action])
+        duree = time.perf_counter() - debut
+        self.fps = 1 / duree if self.fps is None else 0.8 * self.fps + 0.2 / duree
+        return pas.reve[0], pas.vrai[0]
+
+    def etat(self) -> dict[str, Any]:
+        c = self.comp
+        return {
+            "score_reve": int(c.score_reve[0]),
+            "score_vrai": int(c.score_vrai[0]),
+            "pas": c.pas,
+            "fin_reve": not bool(c.actif_reve[0]),
+            "fin_vrai": not bool(c.actif_vrai[0]),
+            "fin": not bool(c.en_cours[0]),
+            "synchro": bool(c.synchro[0]),
+            "fps_generation": self.fps,
+        }
+
+
+def create_app(
+    session: DreamSession | CompareSession,
+    game: str,
+    action_names: list[str],
+    keymap: dict[str, int],
+    fps: int,
+    page_html: str = "index.html",
+    agent: bool = False,
+):
     app = FastAPI(title=f"DreamEngine : {game}")
     verrou = asyncio.Lock()  # un seul rêve sur le GPU : les pas sont traités l'un après l'autre
 
     @app.get("/")
     def page() -> FileResponse:
-        return FileResponse(STATIC / "index.html")
+        return FileResponse(STATIC / page_html)
 
     @app.get("/config")
     def config() -> dict[str, Any]:
         touches = {TOUCHES_NAVIGATEUR.get(nom, nom): action for nom, action in keymap.items()}
-        return {"jeu": game, "actions": action_names, "touches": touches, "fps": fps}
+        return {"jeu": game, "actions": action_names, "touches": touches, "fps": fps, "agent": agent}
 
     @app.websocket("/ws")
     async def ws(socket: WebSocket) -> None:
@@ -123,7 +199,8 @@ def create_app(session: DreamSession, game: str, action_names: list[str], keymap
                         await socket.send_json({"erreur": str(e)})
                         continue
                 await socket.send_json(session.etat())
-                await socket.send_bytes(png(image))
+                for im in image if isinstance(image, tuple) else (image,):  # compare : rêve puis vrai jeu
+                    await socket.send_bytes(png(im))
         except WebSocketDisconnect:
             pass
 

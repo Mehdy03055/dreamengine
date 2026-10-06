@@ -255,3 +255,34 @@ def planche_clip(clip: dict[str, Any]) -> list[np.ndarray]:
     """Images d'un GIF rêve | vrai jeu, séparées par une bande grise."""
     bande = np.full((64, 2, 3), 128, np.uint8)
     return [np.concatenate([r, bande, v], axis=1) for r, v in clip["images"]]
+
+
+def planche_demo(
+    reve: np.ndarray, vrai: np.ndarray, score_reve: float, score_vrai: float, echelle: int = 4
+) -> np.ndarray:
+    """Une image de démo `dream compare` : rêve | vrai jeu agrandis, avec leurs scores au-dessus."""
+    from matplotlib import font_manager
+    from PIL import Image, ImageDraw, ImageFont
+
+    # Police DejaVu, fournie avec matplotlib : elle a les accents, contrairement à la police par défaut de Pillow.
+    police = ImageFont.truetype(font_manager.findfont("DejaVu Sans"), 15)
+    cote, bande, titre = 64 * echelle, 8, 28
+    toile = Image.new("RGB", (2 * cote + bande, cote + titre), (18, 18, 17))
+    for k, (image, nom, score) in enumerate(((reve, "Rêve", score_reve), (vrai, "Vrai jeu", score_vrai))):
+        x = k * (cote + bande)
+        toile.paste(Image.fromarray(image).resize((cote, cote), Image.NEAREST), (x, titre))
+        ImageDraw.Draw(toile).text((x + 6, 5), f"{nom} : {score:+.0f}", fill=(242, 241, 236), font=police)
+    return np.array(toile)
+
+
+def enregistrer_demo(session, pas: int) -> list[np.ndarray]:
+    """Joue `pas` pas d'une `CompareSession` (agent ou touche « rien ») et renvoie les images de la démo."""
+    reve, vrai = session.reset()
+    images = [planche_demo(reve, vrai, 0, 0)]
+    for _ in range(pas):
+        reve, vrai = session.step(0)
+        etat = session.etat()
+        images.append(planche_demo(reve, vrai, etat["score_reve"], etat["score_vrai"]))
+        if etat["fin"]:
+            break
+    return images

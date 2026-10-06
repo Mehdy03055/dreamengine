@@ -14,7 +14,7 @@ def test_help_liste_toutes_les_commandes():
         assert commande in result.output
 
 
-def test_commande_future_refuse_proprement():
-    result = runner.invoke(app, ["compare", "--game", "snake"])
-    assert result.exit_code == 2
-    assert "semaine 4" in result.output
+def test_compare_sans_world_model_refuse_proprement(tmp_path):
+    result = runner.invoke(app, ["compare", "--game", "snake", "--runs-dir", str(tmp_path)])
+    assert result.exit_code != 0
+    assert "dream download" in result.output
