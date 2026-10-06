@@ -22,4 +22,4 @@ play:
 
 weights:  # poids pré-entraînés (D-046) : dream download --game breakout
   url: https://github.com/Mehdy03055/dreamengine/releases/download/poids-v1/breakout.tar.gz
-  sha256: null  # renseignée à la publication
+  sha256: c678b9abfb2fc3df1f4f286dcf1521d925034869c2f5cb5f9dcb8de8532e9149  # release poids-v1 du 06/10/2026

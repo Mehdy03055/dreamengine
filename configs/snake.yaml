@@ -22,4 +22,4 @@ play:
 
 weights:  # poids pré-entraînés (D-046) : dream download --game snake
   url: https://github.com/Mehdy03055/dreamengine/releases/download/poids-v1/snake.tar.gz
-  sha256: null  # renseignée à la publication
+  sha256: fd3eae7cc6d4ed993bd9d606d3a081d9ca1fe3fbdcfded711e13854799f24caf  # release poids-v1 du 06/10/2026
