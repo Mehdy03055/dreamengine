@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import time
+from collections import deque
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -144,35 +145,50 @@ def jouer_agent(
 def jouer_agent_dans_le_reve(
     agent: ActorCritic,
     dream,
-    premieres_images: np.ndarray,
+    departs: np.ndarray,
     graines: list[int],
     max_steps: int,
     memoire: int = 0,
     greedy: bool = False,
-) -> tuple[list, list]:
-    """L'agent joue dans le rêve depuis les premières images des vraies parties.
+    garder: int = 0,
+    fenetre: int = 300,
+) -> tuple[list, list] | tuple[list, list, list[dict]]:
+    """L'agent joue dans le rêve depuis les mêmes départs que le vrai jeu (D-041, D-051).
 
-    Comme à l'entraînement du world model en début de partie (D-015), le contexte répète la première
-    image avec la touche « rien ». La partie s'arrête à la fin prédite ou à `max_steps` pas.
+    departs (B, 4, H, W, 3) : les 4 premières vraies images de chaque partie (`depart_commun`). La partie
+    s'arrête à la fin prédite ou à `max_steps` pas. Avec `garder = k`, renvoie aussi les `fenetre`
+    dernières images rêvées des k parties qui ont rapporté le plus.
     """
     n = len(graines)
-    dream.reset(np.repeat(premieres_images[:, None], 4, axis=1), np.zeros((n, 3), dtype=np.int64))
+    dream.reset(departs, np.zeros((n, 3), dtype=np.int64))
     joueur = Joueur(agent, memoire)
-    joueur.debut(dream.ctx[:, -1])
+    joueur.debut(dream.ctx[:, :3])
     obs = dream.ctx[:, -1]
     rngs = [np.random.default_rng([g, 2]) for g in graines]
     scores, longueurs = np.zeros(n), np.zeros(n, dtype=int)
     actives = np.ones(n, dtype=bool)
+    tampons = [deque([departs[i, -1]], maxlen=fenetre) for i in range(n)] if garder else []
     for _ in range(max_steps):
         actions = _choisir(joueur.logits(obs), rngs, greedy)
         image, recompense, fin = dream.step(actions, actifs=actives.copy())
+        if garder:
+            images = image.cpu().numpy()
+            for i in np.flatnonzero(actives):
+                tampons[i].append(images[i])
         scores += recompense.cpu().numpy() * actives
         longueurs += actives
         actives &= ~fin.cpu().numpy()
         if not actives.any():
             break
         obs = to_unit(image.permute(0, 3, 1, 2))
-    return scores.tolist(), longueurs.tolist()
+    if not garder:
+        return scores.tolist(), longueurs.tolist()
+    meilleures = np.argsort(-scores, kind="stable")[:garder]
+    extremes = [
+        {"graine": graines[i], "score": float(scores[i]), "longueur": int(longueurs[i]), "images": list(tampons[i])}
+        for i in meilleures
+    ]
+    return scores.tolist(), longueurs.tolist(), extremes
 
 
 @torch.no_grad()
@@ -254,16 +270,28 @@ def evaluate_agent(
         from dreamengine.world_model.dream import DreamEnv
 
         dream = DreamEnv.from_run(run_dir, device, compile=cfg.agent.compile)
-    premieres = np.stack([make_env().reset(seed=g)[0] for g in graines])
+    from dreamengine.eval.compare import depart_commun
+
+    departs = np.stack([depart_commun(make_env(), g) for g in graines])  # mêmes 4 vraies images (D-051)
     max_steps = e.dream_max_steps or make_env().params.max_steps
     # Mémoire et politique (tirage ou touche préférée) choisies sur le score dans le rêve, jamais dans le
     # vrai jeu (D-044, D-048). Le tirage reste la politique officielle (D-036).
     reves: dict[tuple[str, int], dict[str, Any]] = {}
+    extremes: dict[tuple[str, int], list[dict]] = {}
     for politique in ("tirage", "preferee"):
         for m in e.memories:
-            sc, lg = jouer_agent_dans_le_reve(
-                agent, dream, premieres, graines, max_steps, memoire=m, greedy=politique == "preferee"
+            sortie = jouer_agent_dans_le_reve(
+                agent,
+                dream,
+                departs,
+                graines,
+                max_steps,
+                memoire=m,
+                greedy=politique == "preferee",
+                garder=e.extreme_games,
             )
+            sc, lg = sortie[:2]
+            extremes[politique, m] = sortie[2] if e.extreme_games else []
             reves[politique, m] = resume(sc, e.bootstrap, lg)
             nom = f"{_NOMS_POLITIQUE[politique]}, mémoire {_nom_memoire(m)}"
             log(f"agent dans le rêve, {nom} : moyenne {np.mean(sc):+.2f}")
@@ -304,14 +332,26 @@ def evaluate_agent(
     for ancien in dossier.glob("*.gif"):
         ancien.unlink()
     for k, clip in enumerate(exploits["clips"]):
-        clip["fichier"] = f"exploits/{k:02d}_{clip['nature']}_graine{clip['graine']}_pas{clip['pas']}.gif"
+        etat = "synchro" if clip["synchro"] else "derive"
+        clip["fichier"] = f"exploits/{k:02d}_{clip['nature']}_{etat}_graine{clip['graine']}_pas{clip['pas']}.gif"
         save_gif(planche_clip(clip), out / clip["fichier"], fps=4)
         del clip["images"]
     res["exploits"] = exploits
+    for ancien in (out / "reve_extremes").glob("*.gif"):
+        ancien.unlink()
+    res["reve_extremes"] = []
+    for k, partie in enumerate(extremes.get(("tirage", memoire), [])):
+        fichier = f"reve_extremes/{k:02d}_graine{partie['graine']}_score{partie['score']:.0f}.gif"
+        save_gif(partie.pop("images"), out / fichier, fps=10)
+        res["reve_extremes"].append(partie | {"fichier": fichier})
     res["un_pas"] = erreurs_un_pas(dream, parties)
     tx = exploits["totaux"]
-    log(f"exploits : {tx['points']['inventes']} points inventés par le rêve, {tx['fins']['manques']} morts oubliées, "
-        f"sur {tx['pas_comparables']:,} pas comparables")  # fmt: skip
+    log(
+        f"exploits : {tx['points']['inventes_synchro']} points inventés et {tx['fins']['manques_synchro']} morts "
+        f"oubliées, images encore synchronisées ({tx['pas_synchro']:,} pas sur {tx['pas_comparables']:,}) ; "
+        f"après dérive : {tx['points']['inventes'] - tx['points']['inventes_synchro']} et "
+        f"{tx['fins']['manques'] - tx['fins']['manques_synchro']}"
+    )
 
     courbe = []
     for chemin in checkpoints_gardes(run_dir / "agent"):

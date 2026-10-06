@@ -86,8 +86,10 @@ def test_agent_dans_le_reve(petit_run):
     runs, _ = petit_run
     dream = DreamEnv.from_run(runs / "snake", CPU)
     graines = [1, 2]
-    premieres = np.stack([snake().reset(seed=g)[0] for g in graines])
-    scores, longueurs = jouer_agent_dans_le_reve(agent(), dream, premieres, graines, max_steps=5)
+    from dreamengine.eval.compare import depart_commun
+
+    departs = np.stack([depart_commun(snake(), g) for g in graines])
+    scores, longueurs = jouer_agent_dans_le_reve(agent(), dream, departs, graines, max_steps=5)
     assert len(scores) == 2 and all(1 <= n <= 5 for n in longueurs)
 
 
@@ -144,6 +146,10 @@ def test_evaluation_complete(run_evalue):
         assert tx[cle]["concordants"] + tx[cle]["inventes"] == tx[cle]["reves"]
     for clip in res["exploits"]["clips"]:
         assert (run / "eval" / clip["fichier"]).exists() and "images" not in clip
+    assert len(res["reve_extremes"]) == 3  # les parties rêvées les plus rémunératrices, en GIF
+    scores = [x["score"] for x in res["reve_extremes"]]
+    assert scores == sorted(scores, reverse=True) and scores[0] == max(res["agent_dans_le_reve"]["scores"])
+    assert all((run / "eval" / x["fichier"]).exists() and "images" not in x for x in res["reve_extremes"])
     assert res["un_pas"]["transitions"] > 0 and set(res["un_pas"]["points"]) >= {"fausses_alertes", "oublis"}
     assert "gif_images" not in sauve
     ecart = res["ecart_reve_reel"]
@@ -202,7 +208,9 @@ def test_evaluation_sans_tenseur_converti_en_numpy(petit_run, monkeypatch):
     """Sur le GPU, un tenseur converti en numpy fait planter : le chemin complet est vérifié sur le processeur."""
     runs, _ = petit_run
     dream = DreamEnv.from_run(runs / "snake", CPU)
-    premieres = np.stack([snake().reset(seed=g)[0] for g in (1, 2)])
+    from dreamengine.eval.compare import depart_commun
+
+    departs = np.stack([depart_commun(snake(), g) for g in (1, 2)])
 
     def interdit(*_, **__):
         raise TypeError("can't convert cuda:0 device type tensor to numpy")
@@ -210,4 +218,4 @@ def test_evaluation_sans_tenseur_converti_en_numpy(petit_run, monkeypatch):
     monkeypatch.setattr(torch.Tensor, "__array__", interdit)
     assert len(jouer_agent(agent(), snake, [1, 2], CPU, gif_steps=3)[0]) == 2
     assert len(jouer_agent(agent(), snake, [1, 2], CPU, greedy=True)[0]) == 2
-    assert len(jouer_agent_dans_le_reve(agent(), dream, premieres, [1, 2], max_steps=3)[0]) == 2
+    assert len(jouer_agent_dans_le_reve(agent(), dream, departs, [1, 2], max_steps=3)[0]) == 2

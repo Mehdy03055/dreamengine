@@ -183,6 +183,7 @@ class EvalSection(StrictModel):
     gif_steps: int = Field(300, gt=0, description="Images du GIF d'une partie de l'agent.")
     exploit_clips: int = Field(10, ge=0, description="GIF d'exploits du rêve gardés (§6.7).")
     one_step_games: int = Field(20, ge=0, description="Vraies parties de l'agent prédites pas à pas par le rêve.")
+    extreme_games: int = Field(3, ge=0, description="Parties rêvées les plus rémunératrices gardées en GIF.")
     memories: list[int] = Field(
         default_factory=lambda: [0, 16],
         description="Mémoires de l'agent comparées dans le rêve : 0 continue, k glissante de k images (D-044).",

@@ -12,6 +12,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
+from dreamengine.eval.compare import PIXELS_TOLERES  # noqa: E402
 from dreamengine.eval.drift_report import FOND, GRILLE, SERIES, TEXTE, TEXTE_2  # noqa: E402
 from dreamengine.eval.real_env_eval import _nom_memoire  # noqa: E402
 from dreamengine.human import save_gif  # noqa: E402
@@ -141,7 +142,7 @@ def write_report(res: dict[str, Any], run_dir: Path) -> Path:
         "",
         "## Rêve contre réalité",
         "",
-        f"Le même agent rejoue les mêmes {n} parties dans le rêve, depuis les mêmes premières images (D-041). "
+        f"Le même agent rejoue les mêmes {n} parties dans le rêve, depuis les mêmes 4 premières images (D-041, D-051). "
         f"Score rêvé : {res['agent_dans_le_reve']['moyenne']:+.2f} {_ic(res['agent_dans_le_reve'])} ; score réel : "
         f"{pol['agent']['moyenne']:+.2f} {_ic(pol['agent'])}. Écart moyen rêve − réel, partie par partie : "
         f"{ecart['moyenne']:+.2f} {_ic(ecart)}.",
@@ -207,41 +208,66 @@ def _ligne_preferee(res: dict[str, Any]) -> list[str]:
     ]
 
 
+def _etat_images(clip: dict[str, Any]) -> str:
+    return "images synchronisées" if clip.get("synchro") else "après dérive"
+
+
 def _section_exploits(res: dict[str, Any]) -> list[str]:
-    """Exploits du rêve (§6.7) : points inventés et morts oubliées, à touches identiques."""
+    """Exploits du rêve (§6.7, D-050) : points inventés et morts oubliées, à touches identiques."""
     if "exploits" not in res:
         return []
     tx, clips = res["exploits"]["totaux"], res["exploits"]["clips"]
+    mediane = tx.get("pas_avant_desynchro_mediane")
     lignes = [
         "## Exploits du rêve (§6.7)",
         "",
-        f"L'agent joue {tx['parties']} parties dans le rêve ; ses touches sont rejouées dans le vrai jeu, "
-        "depuis la même première image. Les deux sont comparés pas à pas jusqu'à la fin de l'un d'eux ou au "
+        f"L'agent joue {tx['parties']} parties dans le rêve ; ses touches sont rejouées dans le vrai jeu, depuis "
+        "les mêmes 4 vraies images (D-051). Les deux sont comparés pas à pas jusqu'à la fin de l'un d'eux ou au "
         f"premier hasard tiré en cours de partie (atteint dans {tx['divergences']} sur {tx['parties']}), soit "
         f"{tx['pas_comparables']:,} pas. Les événements sont appariés à un pas près.",
         "",
-        "| Événement | Vrai jeu | Rêve | Concordants | Inventés par le rêve | Manqués par le rêve |",
+        f"Les images restent **synchronisées** (au plus {PIXELS_TOLERES} pixels différents) pendant "
+        f"{tx.get('pas_synchro', 0):,} de ces pas ; elles s'écartent dans "
+        f"{tx.get('parties_desynchronisees', 0)} parties"
+        + (f", après {mediane:.0f} pas en médiane." if mediane is not None else ".")
+        + " Un désaccord entre images synchronisées est une erreur du rêve sur ce pas : c'est un **exploit** s'il "
+        "avantage l'agent. Après l'écart, il relève de la dérive.",
+        "",
+        "| Événement | Vrai jeu | Rêve | Concordants | Inventés (synchro / dérive) | Manqués (synchro / dérive) |",
         "|---|---|---|---|---|---|",
     ]
     for cle, nom in (("points", "Points marqués"), ("fins", "Fins de partie")):
         x = tx[cle]
+        inv_s, man_s = x.get("inventes_synchro", 0), x.get("manques_synchro", 0)
         lignes.append(
-            f"| {nom} | {x['vrais']} | {x['reves']} | {x['concordants']} | {x['inventes']} | {x['manques']} |"
+            f"| {nom} | {x['vrais']} | {x['reves']} | {x['concordants']} | {inv_s} / {x['inventes'] - inv_s} | "
+            f"{man_s} / {x['manques'] - man_s} |"
         )
     lignes += [
         "",
-        "Un **exploit** est un point inventé par le rêve, ou une mort qu'il oublie et qui laisse l'agent continuer à "
-        "marquer. GIF rêve (à gauche) | vrai jeu (à droite), autour de l'événement :",
+        "Les exploits sont les points inventés et les fins de partie manquées (une mort oubliée laisse l'agent "
+        "continuer à marquer). GIF rêve (à gauche) | vrai jeu (à droite), autour de l'événement :",
         "",
         *(
             [
-                f"- {c['nature'].replace('_', ' ')}, graine {c['graine']}, pas {c['pas']} : ![](eval/{c['fichier']})"
+                f"- {c['nature'].replace('_', ' ')} ({_etat_images(c)}), "
+                f"graine {c['graine']}, pas {c['pas']} : ![](eval/{c['fichier']})"
                 for c in clips
             ]
             or ["- aucun exploit trouvé."]
         ),  # fmt: skip
         "",
     ]
+    if res.get("reve_extremes"):
+        lignes += [
+            "**Les parties rêvées les plus rémunératrices** (politique officielle), dernières images :",
+            "",
+            *[
+                f"- graine {x['graine']} : {x['score']:+.0f} points en {x['longueur']} pas : ![](eval/{x['fichier']})"
+                for x in res["reve_extremes"]
+            ],
+            "",
+        ]
     u = res.get("un_pas")
     if u:
         lignes += [

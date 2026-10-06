@@ -1,9 +1,11 @@
 """Le rêve et le vrai jeu côte à côte, avec les mêmes touches (§6.5, §6.7).
 
-`Comparaison` fait avancer ensemble un lot de parties : chaque vraie partie et son rêve partent de la
-même première image (répétée, D-015) et reçoivent les mêmes touches. Les deux restent comparables
-jusqu'à la fin de l'une ou l'autre, ou jusqu'au premier hasard tiré en cours de partie (Snake : la
-nouvelle pomme, D-025) : après, ils peuvent légitimement diverger.
+`Comparaison` fait avancer ensemble un lot de parties : chaque vraie partie et son rêve partent des
+mêmes 4 vraies images (D-051) et reçoivent les mêmes touches. Les deux restent comparables jusqu'à la
+fin de l'une ou l'autre, ou jusqu'au premier hasard tiré en cours de partie (Snake : la nouvelle
+pomme, D-025) : après, ils peuvent légitimement diverger. À chaque pas, on note aussi si les deux
+images sont encore les mêmes (synchronisées) : un désaccord entre images synchronisées est une erreur
+du rêve sur ce pas, un désaccord après qu'elles se sont écartées relève de la dérive.
 
 Sert à `dream compare` et à la recherche des « exploits du rêve » : les points que le rêve accorde
 alors que le vrai jeu, avec les mêmes touches, ne les donne pas.
@@ -35,6 +37,31 @@ class Pas:
     fin_reve: np.ndarray  # (B,) booléen
     fin_vraie: np.ndarray  # (B,) booléen
     comparable: np.ndarray  # (B,) booléen : ce pas compte pour la comparaison
+    synchro: np.ndarray  # (B,) booléen : les deux images étaient encore les mêmes avant ce pas
+
+
+ECART_PIXEL = 64  # au-delà, sur l'un des canaux, un pixel rêvé diffère du vrai
+PIXELS_TOLERES = 3  # au-delà, les images ne sont plus synchronisées (une balle décalée : 8 pixels)
+
+
+def depart_commun(env: DreamGame, graine: int, pas: int = 3) -> np.ndarray:
+    """Les 4 premières vraies images d'une partie, la touche « rien » jouée entre elles (D-051).
+
+    Une seule image ne montre pas tout l'état du jeu (Breakout : le sens de la balle, tiré au hasard) ;
+    4 images le montrent, comme le contexte du world model.
+    """
+    images = [env.reset(seed=graine)[0]]
+    for _ in range(pas):
+        obs, _, term, trunc, _ = env.step(0)
+        if term or trunc:
+            raise RuntimeError(f"la partie de graine {graine} finit avant la fin du départ commun")
+        images.append(obs)
+    return np.stack(images)
+
+
+def nb_pixels_differents(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """(B, H, W, 3) x 2 -> nombre de pixels qui diffèrent nettement, par image."""
+    return (np.abs(a.astype(np.int16) - b.astype(np.int16)).max(-1) > ECART_PIXEL).sum((-1, -2))
 
 
 class Comparaison:
@@ -44,13 +71,14 @@ class Comparaison:
         self.hasard_sur_point = type(self.envs[0]).random_on_reward
 
     def reset(self) -> tuple[np.ndarray, np.ndarray]:
-        """Renvoie les premières images, rêvée et vraie (identiques au départ)."""
-        vrai = np.stack([env.reset(seed=g)[0] for env, g in zip(self.envs, self.graines, strict=True)])
+        """Part des mêmes 4 vraies images des deux côtés ; renvoie la dernière, rêvée et vraie (identiques)."""
+        self.contexte = np.stack([depart_commun(env, g) for env, g in zip(self.envs, self.graines, strict=True)])
         n = len(self.graines)
-        self.dream.reset(np.repeat(vrai[:, None], 4, axis=1), np.zeros((n, 3), dtype=np.int64))
-        self.reve, self.vrai = vrai.copy(), vrai.copy()
+        self.dream.reset(self.contexte, np.zeros((n, 3), dtype=np.int64))
+        self.reve, self.vrai = self.contexte[:, -1].copy(), self.contexte[:, -1].copy()
         self.actif_reve, self.actif_vrai = np.ones(n, dtype=bool), np.ones(n, dtype=bool)
         self.diverge = np.zeros(n, dtype=bool)  # un hasard a été tiré : plus de comparaison possible
+        self.synchro = np.ones(n, dtype=bool)  # images encore identiques
         self.score_reve, self.score_vrai = np.zeros(n), np.zeros(n)
         self.pas = 0
         return self.reve.copy(), self.vrai.copy()
@@ -62,6 +90,7 @@ class Comparaison:
     def step(self, actions) -> Pas:
         actions = np.asarray(actions, dtype=np.int64).reshape(-1)
         comparable = self.actif_reve & self.actif_vrai & ~self.diverge
+        synchro = self.synchro.copy()
         n = len(actions)
         r_vrai, fin_vrai = np.zeros(n), np.zeros(n, dtype=bool)
         for i in np.flatnonzero(self.actif_vrai):
@@ -72,13 +101,14 @@ class Comparaison:
         r_reve = r_reve.cpu().numpy().astype(float) * self.actif_reve
         fin_reve = fin_reve.cpu().numpy().astype(bool) & self.actif_reve
         self.reve = image.cpu().numpy().copy()
+        self.synchro &= ~comparable | (nb_pixels_differents(self.reve, self.vrai) <= PIXELS_TOLERES)
         self.actif_reve &= ~fin_reve
         if self.hasard_sur_point:
             self.diverge |= r_vrai > 0
         self.score_reve += r_reve
         self.score_vrai += r_vrai
         self.pas += 1
-        return Pas(self.reve.copy(), self.vrai.copy(), r_reve, r_vrai, fin_reve, fin_vrai, comparable)
+        return Pas(self.reve.copy(), self.vrai.copy(), r_reve, r_vrai, fin_reve, fin_vrai, comparable, synchro)
 
 
 def apparier(t_reve: list[int], t_vrai: list[int], tolerance: int = 1) -> tuple[int, list[int], list[int]]:
@@ -105,7 +135,10 @@ class _Partie:
     points_vrais: list[int] = field(default_factory=list)
     fin_reve: list[int] = field(default_factory=list)
     fin_vraie: list[int] = field(default_factory=list)
+    synchro: dict[int, bool] = field(default_factory=dict)  # pas -> images synchronisées avant ce pas
     pas_comparables: int = 0
+    pas_synchro: int = 0
+    desynchro: int | None = None  # premier pas où les images se sont écartées
 
 
 @torch.no_grad()
@@ -121,16 +154,18 @@ def chercher_exploits(
     avant: int = 10,
     apres: int = 5,
 ) -> dict[str, Any]:
-    """L'agent joue dans le rêve ; les mêmes touches sont rejouées dans le vrai jeu (§6.7).
+    """L'agent joue dans le rêve ; les mêmes touches sont rejouées dans le vrai jeu (§6.7, D-050).
 
     Sur les pas comparables, compte les points et fins de partie concordants, inventés par le rêve
-    (exploits) et manqués par lui, à un pas près. Garde les images rêve | vrai jeu autour des premiers
-    exploits (`n_clips`), de `avant` pas avant à `apres` pas après.
+    (exploits) et manqués par lui, à un pas près, en séparant ceux qui surviennent alors que les images
+    sont encore synchronisées (erreurs du rêve sur ce pas) de ceux qui suivent un écart (dérive).
+    Garde les images rêve | vrai jeu autour des premiers exploits synchronisés (`n_clips`) et de quelques
+    exemples de dérive, de `avant` pas avant à `apres` pas après.
     """
     comp = Comparaison(dream, make_env, graines)
     reve, _ = comp.reset()
     joueur = Joueur(agent, memoire)
-    joueur.debut(to_unit(torch.from_numpy(reve).to(device).permute(0, 3, 1, 2)))
+    joueur.debut(to_unit(torch.from_numpy(comp.contexte[:, :3]).to(device).permute(0, 1, 4, 2, 3)))
     rngs = [np.random.default_rng([g, 3]) for g in graines]
     parties = [_Partie() for _ in graines]
     tampons = [deque(maxlen=avant + apres + 1) for _ in graines]
@@ -147,9 +182,11 @@ def chercher_exploits(
         else:  # mort oubliée : la vraie partie finit, pas le rêve
             _, _, oubliees = apparier(p.fin_reve, p.fin_vraie)
             garde = t in oubliees
-        if garde and len(clips) < n_clips:
+        synchro = p.synchro.get(t, False)
+        limite = n_clips if synchro else min(3, n_clips)
+        if garde and sum(c["synchro"] == synchro for c in clips) < limite:
             images = list(tampons[i])
-            clips.append({"graine": graines[i], "pas": t, "nature": nature, "images": images})
+            clips.append({"graine": graines[i], "pas": t, "nature": nature, "synchro": synchro, "images": images})
 
     derniere = np.zeros(len(graines), dtype=int)  # dernier pas comparable de chaque partie
     for t in range(1, max_steps + 1):
@@ -172,9 +209,13 @@ def chercher_exploits(
                 p.fin_reve.append(t)
             if pas.fin_vraie[i]:
                 p.fin_vraie.append(t)
+            p.synchro[t] = bool(pas.synchro[i])
             if not pas.comparable[i]:
                 continue  # pas de grâce : il ne sert qu'à apparier, à un pas près, les événements d'avant
             p.pas_comparables += 1
+            p.pas_synchro += bool(pas.synchro[i])
+            if not pas.synchro[i] and p.desynchro is None:
+                p.desynchro = t
             derniere[i] = t
             if pas.recompense_reve[i] > 0 and pas.recompense_vraie[i] <= 0:
                 en_attente.append((i, t, "point_invente"))
@@ -187,15 +228,23 @@ def chercher_exploits(
     for i, te, nature in en_attente:
         confirmer(i, te, nature)
 
-    totaux = {"pas_comparables": sum(p.pas_comparables for p in parties)}
+    desynchros = [p.desynchro for p in parties if p.desynchro is not None]
+    totaux = {
+        "pas_comparables": sum(p.pas_comparables for p in parties),
+        "pas_synchro": sum(p.pas_synchro for p in parties),
+        "parties_desynchronisees": len(desynchros),
+        "pas_avant_desynchro_mediane": float(np.median(desynchros)) if desynchros else None,
+    }
     for cle, (reve_, vrai_) in {"points": ("points_reve", "points_vrais"), "fins": ("fin_reve", "fin_vraie")}.items():
-        c = [apparier(getattr(p, reve_), getattr(p, vrai_)) for p in parties]
+        c = [(p, *apparier(getattr(p, reve_), getattr(p, vrai_))) for p in parties]
         totaux[cle] = {
             "vrais": sum(len(getattr(p, vrai_)) for p in parties),
             "reves": sum(len(getattr(p, reve_)) for p in parties),
-            "concordants": sum(x[0] for x in c),
-            "inventes": sum(len(x[1]) for x in c),
-            "manques": sum(len(x[2]) for x in c),
+            "concordants": sum(x[1] for x in c),
+            "inventes": sum(len(x[2]) for x in c),
+            "manques": sum(len(x[3]) for x in c),
+            "inventes_synchro": sum(sum(p.synchro.get(u, False) for u in inv) for p, _, inv, _ in c),
+            "manques_synchro": sum(sum(p.synchro.get(u, False) for u in man) for p, _, _, man in c),
         }
     totaux["parties"] = len(graines)
     totaux["divergences"] = int(comp.diverge.sum())

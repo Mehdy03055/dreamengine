@@ -90,9 +90,13 @@ class Joueur:
         self.agent, self.memoire = agent, memoire
 
     @torch.no_grad()
-    def debut(self, premiere: torch.Tensor) -> None:
-        """premiere (B, 3, H, W) dans [-1, 1] : la première image de chaque partie."""
-        contexte = premiere[:, None].expand(-1, 3, -1, -1, -1)
+    def debut(self, images: torch.Tensor) -> None:
+        """Met la mémoire en route avant la première décision, comme à l'entraînement.
+
+        images (B, 3, H, W) : la première image de chaque partie, répétée pour former le contexte ;
+        ou (B, 3, 3, H, W) : les 3 vraies images qui précèdent l'image courante (D-051). Dans [-1, 1].
+        """
+        contexte = images[:, None].expand(-1, 3, -1, -1, -1) if images.dim() == 4 else images
         if self.memoire:
             self.fenetre = contexte.clone()  # les images d'avant l'image courante
         else:
